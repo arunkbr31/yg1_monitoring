@@ -8,7 +8,11 @@
         <div class="page-header">
             <div>
                 <h1>NCR Dashboard</h1>
-                <p>Non-Conformance Report reminders and overview</p>
+                <p>Non-Conformance Report &mdash; status overview and reminders</p>
+            </div>
+            <div class="actions">
+                <a href="{{ url_for('ncr') }}" class="btn btn-outline btn-sm">Track Sheet</a>
+                <a href="{{ url_for('ncr_form') }}" class="btn btn-primary btn-sm">New NCR</a>
             </div>
         </div>
 
@@ -26,55 +30,184 @@
             {% endif %}
         {% endwith %}
 
-        <div class="card ncr-dashboard-card">
-            <h3 style="margin:0 0 16px 0;">Upcoming NCR Reminders (within 1 day)</h3>
-            {% if upcoming_reminders %}
-            <table class="ncr-table">
-                <thead>
-                    <tr>
-                        <th>Document No</th>
-                        <th>Product</th>
-                        <th>Issued By</th>
-                        <th>Reminder Date</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in upcoming_reminders %}
-                    <tr class="reminder-due-row">
-                        <td>{{ r.doc }}</td>
-                        <td>{{ r.product }}</td>
-                        <td>{{ r.issued_by }}</td>
-                        <td>{{ r.date }}</td>
-                        <td style="color:#991b1b; font-weight:700;">REMINDER</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            {% else %}
-            <div class="empty-state">
-                <div class="icon">✓</div>
-                <p>No NCR reminders due within the next 1 day.</p>
+        <!-- Summary Cards -->
+        <div class="stat-grid">
+            <div class="stat-card stat-total">
+                <div class="stat-icon">📋</div>
+                <div class="stat-body">
+                    <div class="stat-value">{{ counts.total }}</div>
+                    <div class="stat-label">Total NCRs</div>
+                </div>
             </div>
-            {% endif %}
+            <div class="stat-card stat-open">
+                <div class="stat-icon">🔧</div>
+                <div class="stat-body">
+                    <div class="stat-value">{{ counts.open }}</div>
+                    <div class="stat-label">Open</div>
+                </div>
+            </div>
+            <div class="stat-card stat-closed">
+                <div class="stat-icon">✅</div>
+                <div class="stat-body">
+                    <div class="stat-value">{{ counts.closed }}</div>
+                    <div class="stat-label">Closed</div>
+                </div>
+            </div>
+            <div class="stat-card stat-pending">
+                <div class="stat-icon">⏳</div>
+                <div class="stat-body">
+                    <div class="stat-value">{{ counts.pending_approval }}</div>
+                    <div class="stat-label">Pending Approval</div>
+                </div>
+            </div>
         </div>
+
+        <!-- Monthly Chart -->
+        <div class="card chart-card" style="margin-bottom:18px;">
+            <h3 class="chart-title">Monthly NCR &mdash; Open vs Closed</h3>
+            <div class="chart-box" style="height:320px;"><canvas id="monthlyChart"></canvas></div>
+        </div>
+
+        <!-- Upcoming Reminders -->
+        {% if upcoming_reminders %}
+        <div class="reminder-alert">
+            <div class="reminder-alert-icon">🔔</div>
+            <div class="reminder-alert-body">
+                <div class="reminder-alert-title">{{ upcoming_reminders|length }} NCR Reminder{{ 's' if upcoming_reminders|length != 1 }} Due Soon</div>
+                <div class="reminder-alert-items">
+                    {% for r in upcoming_reminders %}
+                    <span class="reminder-chip">
+                        <a href="{{ url_for('ncr_form', id=r.id) }}">{{ r.doc }}</a>
+                        <span class="chip-meta">{{ r.product }} &middot; {{ r.date }}</span>
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="reminder-alert reminder-alert-ok">
+            <div class="reminder-alert-icon">✅</div>
+            <div class="reminder-alert-body">
+                <div class="reminder-alert-title">No NCR reminders due within the next 1 day.</div>
+            </div>
+        </div>
+        {% endif %}
     </main>
 </div>
 
 <style>
 .ncr-dashboard-card { display:flex; flex-direction:column; gap:14px; }
-.ncr-table { width:100%; border-collapse:separate; border-spacing:0; font-family:'Roboto',sans-serif; font-size:13px; }
-.ncr-table th {
-    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-    color: var(--text-light); font-weight:700; text-transform:uppercase; font-size:11px; letter-spacing:.5px;
-    text-align:left; padding:11px 14px; border-bottom:2px solid var(--gray-border); white-space:nowrap;
+
+/* Stat cards */
+.stat-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:18px; }
+.stat-card { display:flex; align-items:center; gap:14px; padding:18px 20px; border-radius:12px; background:#fff; border:1px solid var(--gray-border); box-shadow:0 1px 3px rgba(0,0,0,.05); transition:transform .15s, box-shadow .15s; }
+.stat-card:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.stat-icon { font-size:30px; width:54px; height:54px; display:flex; align-items:center; justify-content:center; border-radius:12px; flex-shrink:0; }
+.stat-body { display:flex; flex-direction:column; }
+.stat-value { font-size:28px; font-weight:800; line-height:1.1; color:var(--dark); }
+.stat-label { font-size:12px; font-weight:600; color:var(--text-light); text-transform:uppercase; letter-spacing:.5px; margin-top:3px; }
+.stat-total .stat-icon { background:#eff6ff; }
+.stat-open .stat-icon { background:#fef3c7; }
+.stat-closed .stat-icon { background:#f0fdf4; }
+.stat-pending .stat-icon { background:#f5f3ff; }
+
+/* Charts */
+.charts-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; margin-bottom:18px; }
+.chart-card { padding:18px 20px; }
+.chart-title { margin:0 0 14px 0; font-size:14px; font-weight:700; color:var(--dark); text-transform:uppercase; letter-spacing:.4px; }
+.chart-box { position:relative; height:240px; }
+
+/* Compact reminder alert */
+.reminder-alert { display:flex; align-items:flex-start; gap:14px; padding:16px 18px; border-radius:12px; background:#fffbeb; border:1px solid #fcd34d; border-left:4px solid var(--danger); margin-bottom:18px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+.reminder-alert-ok { background:#f0fdf4; border-color:#86efac; border-left-color:var(--success); }
+.reminder-alert-icon { font-size:24px; flex-shrink:0; line-height:1; }
+.reminder-alert-body { flex:1; min-width:0; }
+.reminder-alert-title { font-size:14px; font-weight:700; color:var(--dark); margin-bottom:8px; }
+.reminder-alert-items { display:flex; flex-wrap:wrap; gap:8px; }
+.reminder-chip { display:inline-flex; flex-direction:column; gap:2px; padding:6px 12px; border-radius:8px; background:#fff; border:1px solid #fcd34d; }
+.reminder-chip a { font-weight:700; font-size:13px; color:#991b1b; text-decoration:none; }
+.reminder-chip a:hover { text-decoration:underline; }
+.chip-meta { font-size:11px; color:var(--text-light); }
+
+@media (max-width: 768px) {
+    .stat-grid { grid-template-columns:1fr 1fr; }
+    .charts-row { grid-template-columns:1fr; }
 }
-.ncr-table td { border-bottom:1px solid var(--gray-border); padding:10px 12px; vertical-align:middle; background:#fff; }
-.ncr-table tbody tr:hover td { background:#f8fafc; }
-.reminder-due-row { background:#fef2f2 !important; }
-.reminder-due-row td { border-top:2px solid var(--danger); }
-.empty-state { text-align:center; padding:40px 20px; color:var(--text-light); }
-.empty-state .icon { font-size:32px; margin-bottom:10px; }
 </style>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+YG1.onReady(function() {
+    var monthlyStats = {{ monthly_stats|tojson }};
+    var monthLabels = monthlyStats.map(function(m){ return m.month; });
+    var monthTotal = monthlyStats.map(function(m){ return m.total; });
+    var monthOpen = monthlyStats.map(function(m){ return m.open; });
+    var monthClosed = monthlyStats.map(function(m){ return m.closed; });
+
+    var container = document.getElementById('monthlyChart').parentNode;
+    if (!monthlyStats || monthlyStats.every(function(m){ return m.total === 0; })) {
+        container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:320px;color:#64748b;font-size:14px;">No data available</div>';
+        return;
+    }
+
+    new Chart(document.getElementById('monthlyChart'), {
+        type: 'bar',
+        data: {
+            labels: monthLabels,
+            datasets: [
+                { label: 'Open', data: monthOpen, backgroundColor: '#f59e0b', borderRadius: 4, stack: 's' },
+                { label: 'Closed', data: monthClosed, backgroundColor: '#22c55e', borderRadius: 4, stack: 's' }
+            ]
+        },
+        plugins: [{
+            id: 'pctLabels',
+            afterDatasetsDraw: function(chart) {
+                var ctx = chart.ctx;
+                ctx.save();
+                var metaOpen = chart.getDatasetMeta(0);
+                var metaClosed = chart.getDatasetMeta(1);
+                metaOpen.data.forEach(function(bar, i) {
+                    var total = monthTotal[i] || 0;
+                    if (total === 0) return;
+                    var o = Math.round((monthOpen[i] / total) * 100);
+                    if (o === 0) return;
+                    if (bar.height < 14) return;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(o + '%', bar.x, bar.y + bar.height / 2);
+                });
+                metaClosed.data.forEach(function(bar, i) {
+                    var total = monthTotal[i] || 0;
+                    if (total === 0) return;
+                    var c = Math.round((monthClosed[i] / total) * 100);
+                    if (c === 0) return;
+                    if (bar.height < 14) return;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(c + '%', bar.x, bar.y + bar.height / 2);
+                });
+                ctx.restore();
+            }
+        }],
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 }, stacked: true },
+                x: { stacked: true }
+            },
+            plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 12, weight: '600' }, padding: 14 } },
+                tooltip: { mode: 'index', intersect: false }
+            }
+        }
+    });
+});
+</script>
 {% endblock %}

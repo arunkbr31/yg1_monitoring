@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}NCR Approval | YG1 Monitoring{% endblock %}
+{% block body_class %}ncr-approval-page{% endblock %}
+{% block content %}
+<div class="layout">
+    {% include "_sidebar.html" %}
+
+    <main class="main">
+        <div class="page-header">
+            <div>
+                <h1>NCR Approval Workflow</h1>
+                <p>Step-by-step approval: QE Raises → Investigation → Prod Head → Quality Verify → Quality Head → Plant Head</p>
+            </div>
+            <div class="actions">
+                <a href="{{ url_for('ncr_form', id=ncr.id) }}" class="btn btn-outline btn-sm">Edit Form</a>
+                <a href="{{ url_for('ncr') }}" class="btn btn-outline btn-sm">Back to Track Sheet</a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-container">
+                {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">
+                    <span class="flash-icon">{% if category == 'success' %}✓{% elif category == 'error' %}✕{% elif category == 'warning' %}⚠{% else %}ℹ{% endif %}</span>
+                    <span class="flash-text">{{ message }}</span>
+                    <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="card ncr-approval-card">
+            <!-- NCR Summary -->
+            <div class="approval-summary">
+                <div class="summary-row">
+                    <span class="summary-label">Document No:</span>
+                    <span class="summary-value">{{ ncr.document_no }}</span>
+                </div>
+                <div class="summary-row">
+                    <span class="summary-label">Product:</span>
+                    <span class="summary-value">{{ ncr.product }}</span>
+                </div>
+                <div class="summary-row">
+                    <span class="summary-label">WO No:</span>
+                    <span class="summary-value">{{ ncr.wo_no }}</span>
+                </div>
+                <div class="summary-row">
+                    <span class="summary-label">Occurrence Dept:</span>
+                    <span class="summary-value">{{ ncr.occurrence_department or '-' }}</span>
+                </div>
+                <div class="summary-row">
+                    <span class="summary-label">Current Status:</span>
+                    <span class="status-badge status-{{ ncr.approval_status or 'draft' }}">
+                        {{ (ncr.approval_status or 'draft').replace('_', ' ')|title }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Approval Flow Steps -->
+            <div class="flow-steps">
+                <!-- Step 1: QE Raises NCR -->
+                <div class="flow-step {% if ncr.approval_status in ['investigation','prod_head_review','quality_verify','qh_review','ph_review','approved','rejected'] %}done{% else %}pending{% endif %} {% if ncr.approval_status == 'draft' %}active{% endif %}">
+                    <div class="flow-step-header">
+                        <span class="flow-step-number">1</span>
+                        <span class="flow-step-title">Quality Engineer / Supervisor Raises NCR</span>
+                    </div>
+                    {% if ncr.qe_raised_by %}
+                    <div class="flow-step-result">
+                        <span class="result-raised">Raised</span>
+                        <span class="result-by">by {{ ncr.qe_raised_by }} on {{ ncr.qe_raised_date.strftime('%d-%m-%Y') if ncr.qe_raised_date else '-' }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Step 2: Investigation by Production/Main/Technician -->
+                <div class="flow-step {% if ncr.approval_status in ['prod_head_review','quality_verify','qh_review','ph_review','approved','rejected'] %}done{% elif ncr.approval_status == 'investigation' %}active{% else %}pending{% endif %}">
+                    <div class="flow-step-header">
+                        <span class="flow-step-number">2</span>
+                        <span class="flow-step-title">Production / Maintenance / Technician Investigation (within 3 days)</span>
+                    </div>
+                    {% if ncr.investigation_by %}
+                    <div class="flow-step-result">
+                        <span class="result-approved">Investigated</span>
+                        <span class="result-by">by {{ ncr.investigation_by }} on {{ ncr.investigation_date.strftime('%d-%m-%Y') if ncr.investigation_date else '-' }}</span>
+                        {% if ncr.investigation_method %}<span class="result-comment">Method: {{ ncr.investigation_method }}</span>{% endif %}
+                        {% if ncr.investigation_root_cause %}<span class="result-comment">Root Cause: {{ ncr.investigation_root_cause[:100] }}...</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Step 3: Production Head Review -->
+                <div class="flow-step {% if ncr.approval_status in ['quality_verify','qh_review','ph_review','approved','rejected'] %}done{% elif ncr.approval_status == 'prod_head_review' %}active{% else %}pending{% endif %}">
+                    <div class="flow-step-header">
+                        <span class="flow-step-number">3</span>
+                        <span class="flow-step-title">Production Head Review</span>
+                    </div>
+                    {% if ncr.prod_head_decision %}
+                    <div class="flow-step-result">
+                        <span class="result-{{ ncr.prod_head_decision }}">{{ ncr.prod_head_decision|title }}</span>
+                        <span class="result-by">by {{ ncr.prod_head_approver_name or '-' }} on {{ ncr.prod_head_approver_date.strftime('%d-%m-%Y') if ncr.prod_head_approver_date else '-' }}</span>
+                        {% if ncr.prod_head_comments %}<span class="result-comment">{{ ncr.prod_head_comments }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Step 4: Quality Team Verification -->
+                <div class="flow-step {% if ncr.approval_status in ['qh_review','ph_review','approved','rejected'] %}done{% elif ncr.approval_status == 'quality_verify' %}active{% else %}pending{% endif %}">
+                    <div class="flow-step-header">
+                        <span class="flow-step-number">4</span>
+                        <span class="flow-step-title">Quality Team Verification (within 1 day)</span>
+                    </div>
+                    {% if ncr.quality_verify_decision %}
+                    <div class="flow-step-result">
+                        <span class="result-{{ ncr.quality_verify_decision }}">{{ ncr.quality_verify_decision|title }}</span>
+                        <span class="result-by">by {{ ncr.quality_verify_by or '-' }} on {{ ncr.quality_verify_date.strftime('%d-%m-%Y') if ncr.quality_verify_date else '-' }}</span>
+                        {% if ncr.quality_verify_comments %}<span class="result-comment">{{ ncr.quality_verify_comments }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Step 5: Quality Head Review -->
+                <div class="flow-step {% if ncr.approval_status in ['ph_review','approved','rejected'] %}done{% elif ncr.approval_status == 'qh_review' %}active{% else %}pending{% endif %}">
+                    <div class="flow-step-header">
+                        <span class="flow-step-number">5</span>
+                        <span class="flow-step-title">Quality Head Review</span>
+                    </div>
+                    {% if ncr.qh_decision %}
+                    <div class="flow-step-result">
+                        <span class="result-{{ ncr.qh_decision }}">{{ ncr.qh_decision|title }}</span>
+                        <span class="result-by">by {{ ncr.qh_approver_name or '-' }} on {{ ncr.qh_approver_date.strftime('%d-%m-%Y') if ncr.qh_approver_date else '-' }}</span>
+                        {% if ncr.qh_comments %}<span class="result-comment">{{ ncr.qh_comments }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Step 6: Plant Head Final Approval -->
+                <div class="flow-step {% if ncr.approval_status in ['approved','rejected'] %}done{% elif ncr.approval_status == 'ph_review' %}active{% else %}pending{% endif %}">
+                    <div class="flow-step-header">
+                        <span class="flow-step-number">6</span>
+                        <span class="flow-step-title">Plant Head Final Approval (within 1 day)</span>
+                    </div>
+                    {% if ncr.ph_decision %}
+                    <div class="flow-step-result">
+                        <span class="result-{{ ncr.ph_decision }}">{{ ncr.ph_decision|title }}</span>
+                        <span class="result-by">by {{ ncr.ph_approver_name or '-' }} on {{ ncr.ph_approver_date.strftime('%d-%m-%Y') if ncr.ph_approver_date else '-' }}</span>
+                        {% if ncr.ph_comments %}<span class="result-comment">{{ ncr.ph_comments }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Current Step Action Form -->
+            {% set current_step = ncr.approval_status or 'draft' %}
+            {% if current_step not in ['approved','rejected'] %}
+            <div class="approval-action">
+                <h3 class="action-title">
+                    {% if current_step == 'draft' or current_step == 'investigation' %}Step 2: Production / Maintenance / Technician Investigation
+                    {% elif current_step == 'prod_head_review' %}Step 3: Production Head Review
+                    {% elif current_step == 'quality_verify' %}Step 4: Quality Team Verification
+                    {% elif current_step == 'qh_review' %}Step 5: Quality Head Review
+                    {% elif current_step == 'ph_review' %}Step 6: Plant Head Final Approval
+                    {% endif %}
+                </h3>
+
+                <form id="approvalForm" method="POST" action="{{ url_for('ncr_approval_action', ncr_id=ncr.id) }}">
+                    <input type="hidden" name="step" value="
+                        {% if current_step == 'draft' or current_step == 'investigation' %}investigation
+                        {% elif current_step == 'prod_head_review' %}prod_head
+                        {% elif current_step == 'quality_verify' %}quality_verify
+                        {% elif current_step == 'qh_review' %}qh
+                        {% elif current_step == 'ph_review' %}ph
+                        {% endif %}
+                    ">
+
+                    <div class="form-grid">
+                        <div class="field-group">
+                            <label class="f-label">Approver Name <span class="req">*</span></label>
+                            <input type="text" name="person" class="f-input" placeholder="Enter your name" required>
+                        </div>
+                        <div class="field-group">
+                            <label class="f-label">Signature <span class="req">*</span></label>
+                            <input type="text" name="signature" class="f-input" placeholder="Signature" required>
+                        </div>
+                        
+                        {% if current_step == 'draft' or current_step == 'investigation' %}
+                        <!-- Investigation Step Fields -->
+                        <div class="field-group">
+                            <label class="f-label">Investigator Email <span class="req">*</span></label>
+                            <input type="email" name="investigation_email" class="f-input" placeholder="name@company.com" value="{{ ncr.investigation_email if ncr and ncr.investigation_email else '' }}" required>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Investigation Method <span class="req">*</span></label>
+                            <select name="investigation_method" class="f-input" required>
+                                <option value="">Select Method</option>
+                                <option value="fishbone">Fishbone Diagram</option>
+                                <option value="5_why">5 Why Analysis</option>
+                                <option value="fishbone_5why">Fishbone + 5 Why</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Root Cause Analysis <span class="req">*</span></label>
+                            <textarea name="root_cause" class="f-textarea" placeholder="Describe root cause..." required></textarea>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Corrective Action <span class="req">*</span></label>
+                            <textarea name="corrective_action" class="f-textarea" placeholder="Describe corrective action..." required></textarea>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Preventive Action <span class="req">*</span></label>
+                            <textarea name="preventive_action" class="f-textarea" placeholder="Describe preventive action..." required></textarea>
+                        </div>
+                        <div class="field-group">
+                            <label class="f-label">Decision <span class="req">*</span></label>
+                            <div class="decision-toggle">
+                                <label class="decision-option">
+                                    <input type="radio" name="decision" value="submitted" required> Submit for Review
+                                </label>
+                            </div>
+                        </div>
+                        {% elif current_step == 'prod_head_review' %}
+                        <!-- Production Head Review Fields -->
+                        <div class="field-group">
+                            <label class="f-label">Decision <span class="req">*</span></label>
+                            <div class="decision-toggle">
+                                <label class="decision-option">
+                                    <input type="radio" name="decision" value="approved" required> Approve
+                                </label>
+                            </div>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Comments</label>
+                            <textarea name="comments" class="f-textarea" placeholder="Enter comments (optional)..."></textarea>
+                        </div>
+                        {% elif current_step == 'quality_verify' %}
+                        <!-- Quality Team Verification Fields -->
+                        <div class="field-group">
+                            <label class="f-label">Decision <span class="req">*</span></label>
+                            <div class="decision-toggle">
+                                <label class="decision-option">
+                                    <input type="radio" name="decision" value="approved" required> Verified - Move to Quality Head
+                                </label>
+                                <label class="decision-option">
+                                    <input type="radio" name="decision" value="send_back" required> Send Back to Production/Technician
+                                </label>
+                            </div>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Comments</label>
+                            <textarea name="comments" class="f-textarea" placeholder="Enter comments (required if sending back)..."></textarea>
+                        </div>
+                        {% elif current_step == 'qh_review' %}
+                        <!-- Quality Head Review Fields -->
+                        <div class="field-group">
+                            <label class="f-label">Decision <span class="req">*</span></label>
+                            <div class="decision-toggle">
+                                <label class="decision-option">
+                                    <input type="radio" name="decision" value="approved" required> Approve Closure
+                                </label>
+                            </div>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Comments</label>
+                            <textarea name="comments" class="f-textarea" placeholder="Enter comments (optional)..."></textarea>
+                        </div>
+                        {% elif current_step == 'ph_review' %}
+                        <!-- Plant Head Final Approval Fields -->
+                        <div class="field-group">
+                            <label class="f-label">Decision <span class="req">*</span></label>
+                            <div class="decision-toggle">
+                                <label class="decision-option">
+                                    <input type="radio" name="decision" value="approved" required> Approve NCR Closure
+                                </label>
+                            </div>
+                        </div>
+                        <div class="field-group full">
+                            <label class="f-label">Comments</label>
+                            <textarea name="comments" class="f-textarea" placeholder="Enter comments (optional)..."></textarea>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-footer">
+                        <button type="submit" class="btn btn-primary">Submit Decision</button>
+                        <a href="{{ url_for('ncr_approval', ncr_id=ncr.id) }}" class="btn btn-outline">Cancel</a>
+                    </div>
+                </form>
+            </div>
+            {% else %}
+            <div class="approval-complete">
+                <div class="complete-icon">
+                    {% if current_step == 'approved' %}✓{% else %}✕{% endif %}
+                </div>
+                <h3 class="complete-title">
+                    {% if current_step == 'approved' %}Approval Process Complete{% else %}NCR Rejected{% endif %}
+                </h3>
+                <p>
+                    {% if current_step == 'approved' %}
+                    The NCR has been fully approved through all steps and is now closed.
+                    {% else %}
+                    The NCR was rejected at a review stage. Please contact the reviewer for details.
+                    {% endif %}
+                </p>
+            </div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+
+<style>
+.ncr-approval-card { display:flex; flex-direction:column; gap:16px; }
+
+/* Summary */
+.approval-summary { border:1px solid var(--gray-border); border-radius:8px; padding:14px 16px; background:#fff; margin-bottom:8px; }
+.summary-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
+.summary-row:last-child { border-bottom:none; }
+.summary-label { font-weight:600; color:var(--text-light); }
+.summary-value { color:var(--dark); font-weight:500; }
+.status-badge { display:inline-block; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px; text-transform:uppercase; letter-spacing:.3px; }
+.status-badge.status-draft { background:#e2e8f0; color:#475569; }
+.status-badge.status-investigation { background:#fef3c7; color:#92400e; }
+.status-badge.status-prod_head_review { background:#fef3c7; color:#92400e; }
+.status-badge.status-quality_verify { background:#fef3c7; color:#92400e; }
+.status-badge.status-qh_review { background:#fef3c7; color:#92400e; }
+.status-badge.status-ph_review { background:#fef3c7; color:#92400e; }
+.status-badge.status-approved { background:#f0fdf4; color:#166534; }
+.status-badge.status-rejected { background:#fef2f2; color:#991b1b; }
+
+/* Flow Steps */
+.flow-steps { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+.flow-step { border:1px solid var(--gray-border); border-radius:8px; padding:12px 14px; background:#fff; position:relative; overflow:hidden; }
+.flow-step.done { border-left:4px solid var(--success); background:#f0fdf4; }
+.flow-step.active { border-left:4px solid var(--primary); background:#f8fafc; }
+.flow-step.pending { border-left:4px solid #e2e8f0; background:#fafafa; }
+.flow-step-header { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+.flow-step-number { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; font-size:12px; font-weight:700; color:#fff; flex-shrink:0; }
+.flow-step.done .flow-step-number { background:var(--success); }
+.flow-step.active .flow-step-number { background:var(--primary); }
+.flow-step.pending .flow-step-number { background:#cbd5e1; color:#475569; }
+.flow-step-title { font-weight:600; font-size:13px; color:var(--dark); }
+
+.flow-step-result { margin-top:6px; padding-top:6px; border-top:1px solid #e2e8f0; font-size:12px; }
+.result-approved { color:#166534; font-weight:600; }
+.result-rejected { color:#991b1b; font-weight:600; }
+.result-send_back { color:#92400e; font-weight:600; }
+.result-raised { color:var(--primary); font-weight:600; }
+.result-by { color:var(--text-light); margin-left:8px; }
+.result-comment { color:var(--text-light); font-style:italic; margin-top:2px; display:block; }
+
+/* Approval Action */
+.approval-action { border:1px solid var(--gray-border); border-radius:8px; padding:16px; background:#fff; }
+.action-title { margin:0 0 14px 0; font-size:15px; font-weight:700; color:var(--dark); }
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px; margin-bottom:14px; }
+.field-group { display:flex; flex-direction:column; gap:5px; }
+.field-group.full { grid-column: 1 / -1; }
+.f-label { font-size:12px; font-weight:600; color:var(--dark); }
+.f-label .req { color:var(--danger); }
+.f-input { width:100%; padding:9px 12px; border:1.5px solid var(--gray-border); border-radius:6px; font-size:13px; font-family:inherit; background:#fff; box-sizing:border-box; }
+.f-input:focus { outline:none; border-color:var(--primary); }
+.f-textarea { width:100%; padding:9px 12px; border:1.5px solid var(--gray-border); border-radius:6px; font-size:13px; font-family:inherit; min-height:70px; resize:vertical; box-sizing:border-box; }
+.f-textarea:focus { outline:none; border-color:var(--primary); }
+.decision-toggle { display:flex; gap:16px; }
+.decision-option { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--dark); cursor:pointer; }
+.decision-option input { width:auto; margin:0; }
+
+.form-footer { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; }
+
+/* Complete */
+.approval-complete { text-align:center; padding:40px 20px; border:1px solid var(--gray-border); border-radius:8px; background:#fff; }
+.complete-icon { font-size:48px; margin-bottom:12px; display:inline-block; }
+.approval-complete .complete-icon { color: {% if ncr.approval_status == 'approved' %}var(--success){% else %}var(--danger){% endif %}; }
+.complete-title { margin:0 0 8px 0; font-size:18px; font-weight:700; color:var(--dark); }
+
+@media (max-width: 768px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-footer { flex-direction:column; }
+    .form-footer .btn { width:100%; }
+    .flow-step { padding:10px 12px; }
+}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+YG1.onReady(function() {
+    // Enable comments required when rejecting/sending back
+    var form = document.getElementById('approvalForm');
+    var decisionRadios = form ? form.querySelectorAll('input[name="decision"]') : [];
+    var commentsField = form ? form.querySelector('textarea[name="comments"]') : null;
+
+    if (decisionRadios.length && commentsField) {
+        decisionRadios.forEach(function(radio) {
+            radio.addEventListener('change', function() {
+                if (this.value === 'rejected' || this.value === 'send_back') {
+                    commentsField.required = true;
+                    commentsField.placeholder = 'Comments are required when rejecting/sending back.';
+                } else {
+                    commentsField.required = false;
+                    commentsField.placeholder = 'Enter comments (optional)...';
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,607 @@
+{% extends "base.html" %}
+{% block title %}NCR Form | YG1 Monitoring{% endblock %}
+{% block body_class %}ncr-form-page{% endblock %}
+{% block content %}
+<div class="layout">
+    {% include "_sidebar.html" %}
+
+    <main class="main">
+        <div class="page-header">
+            <div>
+                <h1>NCR Form</h1>
+                <p>Non-Conformance Report &mdash; full format with approval workflow</p>
+            </div>
+            <div class="actions">
+                <a href="{{ url_for('ncr') }}" class="btn btn-outline btn-sm">Back to Track Sheet</a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-container">
+                {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">
+                    <span class="flash-icon">{% if category == 'success' %}✓{% elif category == 'error' %}✕{% elif category == 'warning' %}⚠{% else %}ℹ{% endif %}</span>
+                    <span class="flash-text">{{ message }}</span>
+                    <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <form id="ncrForm" method="POST" action="{{ url_for('save_ncr_form') }}" class="ncr-form-wrap">
+            <input type="hidden" name="ncr_id" value="{{ ncr.id if ncr else '' }}">
+
+            <div class="card ncr-form-card">
+                <!-- Header -->
+                <div class="form-header">
+                    <h2 class="form-title-text">Non Conformance Report</h2>
+                    <div class="form-sub-title">Approval</div>
+                </div>
+
+                <!-- Main Approval Section -->
+                <table class="grid-table approval-grid main-approval-grid">
+                    <thead>
+                        <tr>
+                            <th colspan="4">Approval</th>
+                        </tr>
+                    </thead>
+                </table>
+
+                <!-- Department Approvals -->
+                <table class="grid-table approval-grid dept-approval-grid">
+                    <thead>
+                        <tr>
+                            <th colspan="2">Quality</th>
+                            <th colspan="2">Production / Technician / Maintenance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="lbl">Prepared by</td>
+                            <td class="lbl">Verified by</td>
+                            <td class="lbl">Prepared by</td>
+                            <td class="lbl">Verified by</td>
+                        </tr>
+                        <tr>
+                            <td><input type="text" name="quality_prepared_by" class="f-input" placeholder="Name" value="{{ ncr.quality_prepared_by if ncr and ncr.quality_prepared_by else '' }}"></td>
+                            <td><input type="text" name="quality_verified_by" class="f-input" placeholder="Name" value="{{ ncr.quality_verified_by if ncr and ncr.quality_verified_by else '' }}"></td>
+                            <td><input type="text" name="production_prepared_by" class="f-input" placeholder="Name" value="{{ ncr.production_prepared_by if ncr and ncr.production_prepared_by else '' }}"></td>
+                            <td><input type="text" name="production_verified_by" class="f-input" placeholder="Name" value="{{ ncr.production_verified_by if ncr and ncr.production_verified_by else '' }}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- Final Approval -->
+                <table class="grid-table approval-grid final-approval-grid">
+                    <thead>
+                        <tr>
+                            <th colspan="2">Final Approval</th>
+                        </tr>
+                        <tr>
+                            <th>Quality Head</th>
+                            <th>Plant Head</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><input type="text" name="quality_head" class="f-input" placeholder="Name / Sign" value="{{ ncr.quality_head if ncr and ncr.quality_head else '' }}"></td>
+                            <td><input type="text" name="plant_head" class="f-input" placeholder="Name / Sign" value="{{ ncr.plant_head if ncr and ncr.plant_head else '' }}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+<!-- Investigation details (from approval workflow) -->
+                {% if ncr and ncr.investigation_by %}
+                <div class="section-box">
+                    <div class="section-head">Investigation (by Production / Maintenance / Technician)</div>
+                    <div class="row-gap">
+                        <div class="field-box">
+                            <label class="f-label">Investigated by</label>
+                            <input type="text" class="f-input" value="{{ ncr.investigation_by }}" readonly>
+                        </div>
+                        <div class="field-box">
+                            <label class="f-label">Method</label>
+                            <input type="text" class="f-input" value="{{ ncr.investigation_method or '' }}" readonly>
+                        </div>
+                        <div class="field-box">
+                            <label class="f-label">Date</label>
+                            <input type="text" class="f-input" value="{{ ncr.investigation_date.strftime('%d-%m-%Y') if ncr.investigation_date else '' }}" readonly>
+                        </div>
+                    </div>
+                    <div class="field-box full" style="margin-top:8px;">
+                        <label class="f-label">Root Cause</label>
+                        <textarea class="f-textarea" readonly>{{ ncr.investigation_root_cause or '' }}</textarea>
+                    </div>
+                    <div class="field-box full" style="margin-top:8px;">
+                        <label class="f-label">Corrective Action</label>
+                        <textarea class="f-textarea" readonly>{{ ncr.investigation_corrective_action or '' }}</textarea>
+                    </div>
+                    <div class="field-box full" style="margin-top:8px;">
+                        <label class="f-label">Preventive Action</label>
+                        <textarea class="f-textarea" readonly>{{ ncr.investigation_preventive_action or '' }}</textarea>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Dates -->
+                <div class="row-gap">
+                    <div class="field-box">
+                        <label class="f-label">Date of Release <span class="req">*</span></label>
+                        <input type="text" name="date_of_release" class="f-input date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.date_of_release.strftime('%d-%m-%Y') if ncr and ncr.date_of_release else '' }}">
+                    </div>
+                    <div class="field-box">
+                        <label class="f-label">Date of Submission <span class="req">*</span></label>
+                        <input type="text" name="date_of_submission" class="f-input date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.date_of_submission.strftime('%d-%m-%Y') if ncr and ncr.date_of_submission else '' }}">
+                        <span class="field-note">(within 3 Days of Release)</span>
+                    </div>
+                    <div class="field-box">
+                        <label class="f-label">Post by</label>
+                        <input type="text" name="issued_by" class="f-input" placeholder="Name" value="{{ ncr.issued_by if ncr and ncr.issued_by else '' }}">
+                    </div>
+                    <div class="field-box">
+                        <label class="f-label">Issued Dept</label>
+                        <input type="text" name="issued_dept" class="f-input" placeholder="Dept" value="{{ ncr.issued_dept if ncr and ncr.issued_dept else '' }}">
+                    </div>
+                </div>
+
+                <!-- Basic info -->
+                <div class="table-wrap">
+                <table class="grid-table info-grid">
+                    <thead>
+                        <tr>
+                            <th>Document No. <span class="req">*</span></th>
+                            <th>Date of Creation <span class="req">*</span></th>
+                            <th>Product <span class="req">*</span></th>
+                            <th>WO No. <span class="req">*</span></th>
+                            <th>Occurrence Department</th>
+                            <th>EDP No.</th>
+                            <th>Operators</th>
+                            <th>Description</th>
+                            <th>Defective / WO Qty.</th>
+                            <th>Tool type <span class="req">*</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><input type="text" name="document_no" class="f-input" placeholder="e.g., NCR-001" value="{{ ncr.document_no if ncr and ncr.document_no else '' }}"></td>
+                            <td><input type="text" name="date_of_creation" class="f-input date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.date_of_creation.strftime('%d-%m-%Y') if ncr and ncr.date_of_creation else '' }}"></td>
+                            <td><input type="text" name="product" class="f-input" placeholder="Product" value="{{ ncr.product if ncr and ncr.product else '' }}"></td>
+                            <td><input type="text" name="wo_no" class="f-input" placeholder="WO No" value="{{ ncr.wo_no if ncr and ncr.wo_no else '' }}"></td>
+                            <td><input type="text" name="occurrence_department" class="f-input" placeholder="Dept" value="{{ ncr.occurrence_department if ncr and ncr.occurrence_department else '' }}"></td>
+                            <td><input type="text" name="edp_no" class="f-input" placeholder="EDP No" value="{{ ncr.edp_no if ncr and ncr.edp_no else '' }}"></td>
+                            <td><input type="text" name="operator" class="f-input" placeholder="Operator" value="{{ ncr.operator if ncr and ncr.operator else '' }}"></td>
+                            <td><input type="text" name="defect_reason" class="f-input" placeholder="Description" value="{{ ncr.defect_reason if ncr and ncr.defect_reason else '' }}"></td>
+                            <td class="qty-cell">
+                                <input type="number" name="problem_quantity" class="f-input f-input-sm" placeholder="Defective" value="{{ ncr.problem_quantity if ncr and ncr.problem_quantity is not none else '' }}">
+                                <span class="sep">/</span>
+                                <input type="number" name="wo_quantity" class="f-input f-input-sm" placeholder="WO Qty" value="{{ ncr.wo_quantity if ncr and ncr.wo_quantity is not none else '' }}">
+                            </td>
+                            <td><input type="text" name="tool_type" class="f-input" placeholder="Tool Type" value="{{ ncr.tool_type if ncr and ncr.tool_type else '' }}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+                </div>
+
+                <!-- Nature of Defect -->
+                <div class="section-box">
+                    <div class="section-head">Nature of Defect :-</div>
+                    <textarea name="nature_of_defect" class="f-textarea" placeholder="Describe the nature of defect...">{{ ncr.nature_of_defect if ncr and ncr.nature_of_defect else '' }}</textarea>
+                </div>
+
+                <!-- Defective Parameter + Decision processing -->
+                <div class="row-gap">
+                    <div class="field-box full">
+                        <div class="section-box">
+                            <div class="section-head">Defective Parameter :-</div>
+                            <input type="text" name="defective_parameter" class="f-input" placeholder="Parameter" value="{{ ncr.defective_parameter if ncr and ncr.defective_parameter else '' }}">
+                        </div>
+                    </div>
+                    <div class="field-box full">
+                        <div class="section-box">
+                            <div class="section-head">Decision Processing <span class="sub">(Tick Mark the Category)</span></div>
+                            <div class="tick-list">
+                                <label class="tick-row"><input type="radio" name="decision_processing" value="special_allowance" {% if ncr and ncr.decision_processing == 'special_allowance' %}checked{% endif %}> 1. Special Allowance approval</label>
+                                <label class="tick-row"><input type="radio" name="decision_processing" value="rework" {% if ncr and ncr.decision_processing == 'rework' %}checked{% endif %}> 2. Re-work</label>
+                                <label class="tick-row"><input type="radio" name="decision_processing" value="scrap" {% if ncr and ncr.decision_processing == 'scrap' %}checked{% endif %}> 3. Scrap</label>
+                                <label class="tick-row"><input type="radio" name="decision_processing" value="lot_conversion" {% if ncr and ncr.decision_processing == 'lot_conversion' %}checked{% endif %}> 4. Lot Conversion</label>
+                            </div>
+                            <div id="specialAllowanceField" class="special-note" style="display:none;">
+                                <label>Based on Special Allowance Approval:</label>
+                                <input type="text" name="special_allowance_note" class="f-input" placeholder="Enter special allowance details">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Problem Identified by -->
+                <div class="section-box">
+                    <div class="section-head">Problem Identified by</div>
+                    <div class="tick-list">
+                        <label class="tick-row"><input type="checkbox" name="problem_identified_process" value="process" {% if ncr and ncr.problem_identified_process %}checked{% endif %}> Process</label>
+                        <label class="tick-row"><input type="checkbox" name="problem_identified_inspection" value="inspection" {% if ncr and ncr.problem_identified_inspection %}checked{% endif %}> Inspection</label>
+                        <label class="tick-row"><input type="checkbox" name="problem_identified_inprocess" value="inprocess" {% if ncr and ncr.problem_identified_inprocess %}checked{% endif %}> In-Process Inspection</label>
+                        <label class="tick-row"><input type="checkbox" name="problem_identified_final" value="final" {% if ncr and ncr.problem_identified_final %}checked{% endif %}> Final Inspection</label>
+                        <label class="tick-row"><input type="checkbox" name="problem_identified_self" value="self" {% if ncr and ncr.problem_identified_self %}checked{% endif %}> Self-Inspection state</label>
+                    </div>
+                    <div class="tick-list" style="margin-top:8px;">
+                        <label class="tick-row"><input type="checkbox" name="confirm_operator" value="operator" {% if ncr and ncr.confirm_operator %}checked{% endif %}> Confirm Operator</label>
+                        <label class="tick-row"><input type="checkbox" name="confirm_inspector" value="inspector" {% if ncr and ncr.confirm_inspector %}checked{% endif %}> Inspector</label>
+                    </div>
+                    <div class="tick-list" style="margin-top:8px;">
+                        <label class="tick-row"><input type="checkbox" name="self_inspection_executed" value="executed" {% if ncr and ncr.self_inspection_executed %}checked{% endif %}> &#9633; Execution</label>
+                        <label class="tick-row"><input type="checkbox" name="self_inspection_not_executed" value="not_executed" {% if ncr and ncr.self_inspection_not_executed %}checked{% endif %}> &#9633; Not executed</label>
+                    </div>
+                </div>
+
+                <!-- Decision responsible -->
+                <div class="row-gap">
+                    <div class="field-box">
+                        <div class="section-box compact">
+                            <div class="section-head">Date</div>
+                            <input type="text" name="decision_date" class="f-input date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.decision_date.strftime('%d-%m-%Y') if ncr and ncr.decision_date else '' }}">
+                        </div>
+                    </div>
+                    <div class="field-box">
+                        <div class="section-box compact">
+                            <div class="section-head">Person Responsible for the Decision</div>
+                            <input type="text" name="decision_responsible" class="f-input" placeholder="Name" value="{{ ncr.decision_responsible if ncr and ncr.decision_responsible else '' }}">
+                        </div>
+                    </div>
+                    <div class="field-box full">
+                        <div class="section-box compact">
+                            <div class="section-head">Signature</div>
+                            <input type="text" name="decision_signature" class="f-input" placeholder="Signature" value="{{ ncr.decision_signature if ncr and ncr.decision_signature else '' }}">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cause and Improvement Countermeasure (4MT) -->
+                <div class="section-box">
+                    <div class="section-head">Cause and Improvement Countermeasure</div>
+                    <div class="table-wrap">
+                        <table class="grid-table cause-grid">
+                            <thead>
+                                <tr>
+                                    <th>Cause (4MT analysis)</th>
+                                    <th>Check</th>
+                                    <th>Dept. manager</th>
+                                    <th>Production Manager</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="cause-cell">
+                                        <label class="tick-inline"><input type="checkbox" name="cause_man" value="man" {% if ncr and ncr.cause_man %}checked{% endif %}> Man</label>
+                                        <input type="text" name="cause_man_text" class="f-input f-input-sm" placeholder="Reason - Man" value="{{ ncr.cause_man if ncr and ncr.cause_man and ncr.cause_man not in ['man','machine','method','material','tooling'] else '' }}">
+                                    </td>
+                                    <td><input type="text" name="check_man" class="f-input f-input-sm" placeholder="Check" value="{{ ncr.check_man if ncr and ncr.check_man else '' }}"></td>
+                                    <td><input type="text" name="dept_manager_man" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.dept_manager_man if ncr and ncr.dept_manager_man else '' }}"></td>
+                                    <td><input type="text" name="prod_manager_man" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.prod_manager_man if ncr and ncr.prod_manager_man else '' }}"></td>
+                                </tr>
+                                <tr>
+                                    <td class="cause-cell">
+                                        <label class="tick-inline"><input type="checkbox" name="cause_machine" value="machine" {% if ncr and ncr.cause_machine %}checked{% endif %}> Machine</label>
+                                        <input type="text" name="cause_machine_text" class="f-input f-input-sm" placeholder="Reason - Machine" value="{{ ncr.cause_machine if ncr and ncr.cause_machine and ncr.cause_machine not in ['man','machine','method','material','tooling'] else '' }}">
+                                    </td>
+                                    <td><input type="text" name="check_machine" class="f-input f-input-sm" placeholder="Check" value="{{ ncr.check_machine if ncr and ncr.check_machine else '' }}"></td>
+                                    <td><input type="text" name="dept_manager_machine" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.dept_manager_machine if ncr and ncr.dept_manager_machine else '' }}"></td>
+                                    <td><input type="text" name="prod_manager_machine" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.prod_manager_machine if ncr and ncr.prod_manager_machine else '' }}"></td>
+                                </tr>
+                                <tr>
+                                    <td class="cause-cell">
+                                        <label class="tick-inline"><input type="checkbox" name="cause_method" value="method" {% if ncr and ncr.cause_method %}checked{% endif %}> Method</label>
+                                        <input type="text" name="cause_method_text" class="f-input f-input-sm" placeholder="Reason - Method" value="{{ ncr.cause_method if ncr and ncr.cause_method and ncr.cause_method not in ['man','machine','method','material','tooling'] else '' }}">
+                                    </td>
+                                    <td><input type="text" name="check_method" class="f-input f-input-sm" placeholder="Check" value="{{ ncr.check_method if ncr and ncr.check_method else '' }}"></td>
+                                    <td><input type="text" name="dept_manager_method" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.dept_manager_method if ncr and ncr.dept_manager_method else '' }}"></td>
+                                    <td><input type="text" name="prod_manager_method" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.prod_manager_method if ncr and ncr.prod_manager_method else '' }}"></td>
+                                </tr>
+                                <tr>
+                                    <td class="cause-cell">
+                                        <label class="tick-inline"><input type="checkbox" name="cause_material" value="material" {% if ncr and ncr.cause_material %}checked{% endif %}> Material</label>
+                                        <input type="text" name="cause_material_text" class="f-input f-input-sm" placeholder="Reason - Material" value="{{ ncr.cause_material if ncr and ncr.cause_material and ncr.cause_material not in ['man','machine','method','material','tooling'] else '' }}">
+                                    </td>
+                                    <td><input type="text" name="check_material" class="f-input f-input-sm" placeholder="Check" value="{{ ncr.check_material if ncr and ncr.check_material else '' }}"></td>
+                                    <td><input type="text" name="dept_manager_material" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.dept_manager_material if ncr and ncr.dept_manager_material else '' }}"></td>
+                                    <td><input type="text" name="prod_manager_material" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.prod_manager_material if ncr and ncr.prod_manager_material else '' }}"></td>
+                                </tr>
+                                <tr>
+                                    <td class="cause-cell">
+                                        <label class="tick-inline"><input type="checkbox" name="cause_tooling" value="tooling" {% if ncr and ncr.cause_tooling %}checked{% endif %}> Tooling</label>
+                                        <input type="text" name="cause_tooling_text" class="f-input f-input-sm" placeholder="Reason - Tooling" value="{{ ncr.cause_tooling if ncr and ncr.cause_tooling and ncr.cause_tooling not in ['man','machine','method','material','tooling'] else '' }}">
+                                    </td>
+                                    <td><input type="text" name="check_tooling" class="f-input f-input-sm" placeholder="Check" value="{{ ncr.check_tooling if ncr and ncr.check_tooling else '' }}"></td>
+                                    <td><input type="text" name="dept_manager_tooling" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.dept_manager_tooling if ncr and ncr.dept_manager_tooling else '' }}"></td>
+                                    <td><input type="text" name="prod_manager_tooling" class="f-input f-input-sm" placeholder="Name/Sign" value="{{ ncr.prod_manager_tooling if ncr and ncr.prod_manager_tooling else '' }}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- History / Compliance -->
+                <div class="row-gap">
+                    <div class="field-box full">
+                        <div class="section-box">
+                            <div class="section-head">History</div>
+                            <div class="field-row">
+                                <label class="f-label">Work date</label>
+                                <input type="text" name="history_work_date" class="f-input f-input-sm date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.history_work_date.strftime('%d-%m-%Y') if ncr and ncr.history_work_date else '' }}">
+                            </div>
+                            <div class="field-row">
+                                <label class="f-label">Machine No.</label>
+                                <input type="text" name="history_machine_no" class="f-input f-input-sm" placeholder="Machine No." value="{{ ncr.history_machine_no if ncr and ncr.history_machine_no else '' }}">
+                            </div>
+                            <div class="field-row">
+                                <label class="f-label">Worker</label>
+                                <input type="text" name="history_worker" class="f-input f-input-sm" placeholder="Worker" value="{{ ncr.history_worker if ncr and ncr.history_worker else '' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field-box full">
+                        <div class="section-box">
+                            <div class="section-head">Did you comply with the basic rules? <span class="sub">(Tick Mark the Category)</span></div>
+                            <div class="tick-list">
+                                <label class="tick-row"><input type="checkbox" name="rule_setup" value="setup" {% if ncr and ncr.rule_setup %}checked{% endif %}> SET-UP</label>
+                                <label class="tick-row"><input type="checkbox" name="rule_initial" value="initial" {% if ncr and ncr.rule_initial %}checked{% endif %}> Initial-Inspection</label>
+                                <label class="tick-row"><input type="checkbox" name="rule_double" value="double" {% if ncr and ncr.rule_double %}checked{% endif %}> Double Check</label>
+                                <label class="tick-row"><input type="checkbox" name="rule_self" value="self" {% if ncr and ncr.rule_self %}checked{% endif %}> Self-Inspection</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action tables -->
+                <div class="row-gap actions-row">
+                    <div class="field-box full">
+                        <div class="action-box">
+                            <div class="action-head">Immediate (Containment) Action</div>
+                            <table class="grid-table action-grid">
+                                <thead><tr><th>Action</th><th>Responsibility</th><th>Target Date</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr>
+                                        <td><textarea name="immediate_action" class="f-textarea f-textarea-sm" placeholder="Containment action...">{{ ncr.immediate_action if ncr and ncr.immediate_action else '' }}</textarea></td>
+                                        <td><input type="text" name="immediate_responsibility" class="f-input f-input-sm" placeholder="Person" value="{{ ncr.immediate_responsibility if ncr and ncr.immediate_responsibility else '' }}"></td>
+                                        <td><input type="text" name="immediate_target_date" class="f-input f-input-sm date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.immediate_target_date.strftime('%d-%m-%Y') if ncr and ncr.immediate_target_date else '' }}"></td>
+                                        <td><input type="text" name="immediate_status" class="f-input f-input-sm" placeholder="Status" value="{{ ncr.immediate_status if ncr and ncr.immediate_status else '' }}"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="field-box full">
+                        <div class="action-box">
+                            <div class="action-head">Essential Counter-measure</div>
+                            <table class="grid-table action-grid">
+                                <thead><tr><th>Counter-measure</th><th>Responsibility</th><th>Target Date</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr>
+                                        <td><textarea name="essential_countermeasure" class="f-textarea f-textarea-sm" placeholder="Essential counter-measure...">{{ ncr.essential_countermeasure if ncr and ncr.essential_countermeasure else '' }}</textarea></td>
+                                        <td><input type="text" name="essential_responsibility" class="f-input f-input-sm" placeholder="Person" value="{{ ncr.essential_responsibility if ncr and ncr.essential_responsibility else '' }}"></td>
+                                        <td><input type="text" name="essential_target_date" class="f-input f-input-sm date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.essential_target_date.strftime('%d-%m-%Y') if ncr and ncr.essential_target_date else '' }}"></td>
+                                        <td><input type="text" name="essential_status" class="f-input f-input-sm" placeholder="Status" value="{{ ncr.essential_status if ncr and ncr.essential_status else '' }}"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="field-box full">
+                        <div class="action-box">
+                            <div class="action-head">Preventive Action</div>
+                            <table class="grid-table action-grid">
+                                <thead><tr><th>Preventive Action</th><th>Responsibility</th><th>Target Date</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr>
+                                        <td><textarea name="preventive_action" class="f-textarea f-textarea-sm" placeholder="Preventive action...">{{ ncr.preventive_action if ncr and ncr.preventive_action else '' }}</textarea></td>
+                                        <td><input type="text" name="preventive_responsibility" class="f-input f-input-sm" placeholder="Person" value="{{ ncr.preventive_responsibility if ncr and ncr.preventive_responsibility else '' }}"></td>
+                                        <td><input type="text" name="preventive_target_date" class="f-input f-input-sm date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.preventive_target_date.strftime('%d-%m-%Y') if ncr and ncr.preventive_target_date else '' }}"></td>
+                                        <td><input type="text" name="preventive_status" class="f-input f-input-sm" placeholder="Status" value="{{ ncr.preventive_status if ncr and ncr.preventive_status else '' }}"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Final Result -->
+                <div class="section-box">
+                    <div class="section-head">The Final Result based on Decision <span class="sub">(Tick Mark the Category)</span></div>
+                    <div class="tick-list">
+                        <label class="tick-row"><input type="radio" name="final_result_decision" value="1" {% if ncr and ncr.final_result_decision == '1' %}checked{% endif %}> 1</label>
+                        <label class="tick-row"><input type="radio" name="final_result_decision" value="2" {% if ncr and ncr.final_result_decision == '2' %}checked{% endif %}> 2</label>
+                        <label class="tick-row"><input type="radio" name="final_result_decision" value="3" {% if ncr and ncr.final_result_decision == '3' %}checked{% endif %}> 3</label>
+                        <label class="tick-row"><input type="radio" name="final_result_decision" value="4" {% if ncr and ncr.final_result_decision == '4' %}checked{% endif %}> 4</label>
+                    </div>
+                    <div class="row-gap" style="margin-top:10px;">
+                        <div class="field-box full">
+                            <label class="f-label">Operator Commitment &mdash; I do not make the same mistake in the future</label>
+                            <input type="text" name="operator_commitment" class="f-input" placeholder="Commitment statement" value="{{ ncr.operator_commitment if ncr and ncr.operator_commitment else '' }}">
+                        </div>
+                        <div class="field-box">
+                            <label class="f-label">Machine Operator Signature</label>
+                            <input type="text" name="operator_signature" class="f-input" placeholder="Signature" value="{{ ncr.operator_signature if ncr and ncr.operator_signature else '' }}">
+                        </div>
+                        <div class="field-box">
+                            <label class="f-label">Trainer Signature</label>
+                            <input type="text" name="trainer_signature" class="f-input" placeholder="Signature" value="{{ ncr.trainer_signature if ncr and ncr.trainer_signature else '' }}">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quality Verification -->
+                <div class="section-box">
+                    <div class="section-head">1) Check the implementation of Improvement Countermeasure &amp; Preventive Action</div>
+                    <div class="sub-note">(To be Verified by Quality Team)</div>
+                    <table class="grid-table action-grid">
+                        <thead><tr><th>2) Status</th><th>Date</th><th>Verified by Quality</th><th>Signature</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="text" name="quality_verification_status" class="f-input" placeholder="Status" value="{{ ncr.quality_verification_status if ncr and ncr.quality_verification_status else '' }}"></td>
+                                <td><input type="text" name="quality_verification_date" class="f-input date-input" placeholder="DD-MM-YYYY" autocomplete="off" value="{{ ncr.quality_verification_date.strftime('%d-%m-%Y') if ncr and ncr.quality_verification_date else '' }}"></td>
+                                <td><input type="text" name="quality_verified_by" class="f-input" placeholder="Name" value="{{ ncr.quality_verified_by if ncr and ncr.quality_verified_by else '' }}"></td>
+                                <td><input type="text" name="quality_signature" class="f-input" placeholder="Signature" value="{{ ncr.quality_signature if ncr and ncr.quality_signature else '' }}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Submit -->
+                <div class="form-footer">
+                    <button type="submit" class="btn btn-primary">Save NCR Form</button>
+                    {% if ncr and ncr.id %}
+                    <a href="{{ url_for('ncr_approval', ncr_id=ncr.id) }}" class="btn btn-outline">Go to Approval</a>
+                    {% endif %}
+                    <button type="button" class="btn btn-outline" id="calcRateBtn">Calculate Problem Rate</button>
+                    <a href="{{ url_for('ncr') }}" class="btn btn-outline">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </main>
+</div>
+
+<style>
+.ncr-form-wrap { max-width: 100%; box-sizing: border-box; }
+.ncr-form-card { display:flex; flex-direction:column; gap:18px; box-shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04); border-radius:12px; }
+
+/* Header */
+.form-header { border-bottom: 3px double var(--dark); padding: 0 0 12px; margin-bottom: 4px; }
+.form-header .form-title-text { margin:0; font-size:21px; font-weight:800; text-transform:uppercase; letter-spacing:1.2px; color:var(--dark); }
+.form-header .form-sub-title { font-size:12px; font-weight:600; color:var(--text-light); text-transform:uppercase; letter-spacing:.6px; margin-top:5px; }
+
+/* Grids */
+.table-wrap { overflow-x:auto; width:100%; max-width:100%; box-sizing:border-box; border-radius:8px; }
+.grid-table { width:100%; border-collapse:collapse; font-size:12px; margin-bottom:10px; box-sizing:border-box; }
+.grid-table th, .grid-table td { border:1px solid var(--gray-border); padding:8px 10px; text-align:center; background:#fff; box-sizing:border-box; }
+.grid-table th { background:linear-gradient(180deg,#f9fafb,#f1f5f9); font-weight:700; text-transform:uppercase; letter-spacing:.3px; color:var(--dark); white-space:nowrap; font-size:11px; }
+.grid-table td { height:44px; vertical-align:middle; }
+.grid-table tbody tr:nth-child(even) td { background:#fcfcfd; }
+.grid-table td input, .grid-table td textarea { background:transparent; }
+.approval-grid td.lbl { font-weight:600; color:var(--dark); background:#f8fafc; }
+.final-approval-grid td { height:50px; }
+
+/* Fields */
+.row-gap { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:8px; }
+.field-box { display:flex; flex-direction:column; gap:5px; box-sizing:border-box; }
+.field-box.full { grid-column: 1 / -1; }
+.f-label { font-size:12px; font-weight:600; color:var(--dark); }
+.f-label .req { color:var(--danger); }
+.field-note { font-size:11px; color:var(--text-light); margin-top:2px; }
+.f-input { width:100%; padding:9px 12px; border:1.5px solid var(--gray-border); border-radius:8px; font-size:13px; font-family:inherit; background:#fff; box-sizing:border-box; transition:border-color .15s, box-shadow .15s; }
+.f-input:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+.f-input-sm { font-size:12px; padding:6px 8px; }
+.qty-cell { display:flex; align-items:center; gap:4px; }
+.qty-cell .sep { font-weight:700; color:var(--text-light); }
+.f-textarea { width:100%; padding:9px 12px; border:1.5px solid var(--gray-border); border-radius:8px; font-size:13px; font-family:inherit; min-height:64px; resize:vertical; box-sizing:border-box; transition:border-color .15s, box-shadow .15s; }
+.f-textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+.f-textarea-sm { min-height:46px; font-size:12px; }
+
+/* Sections */
+.section-box { border:1px solid var(--gray-border); border-radius:10px; padding:14px 16px; margin-bottom:12px; background:#fff; box-sizing:border-box; position:relative; }
+.section-box.compact { padding:10px 14px; }
+.section-head { font-weight:700; font-size:13px; color:var(--dark); margin-bottom:10px; text-transform:uppercase; letter-spacing:.3px; padding-left:10px; border-left:3px solid var(--primary); line-height:1.3; }
+.section-head .sub { font-weight:500; font-size:11px; text-transform:none; letter-spacing:normal; color:var(--text-light); }
+.sub-note { font-size:12px; color:var(--text-light); margin:6px 0 10px; padding-left:6px; border-left:3px solid var(--gray-border); }
+
+/* Ticks */
+.tick-list { display:flex; flex-wrap:wrap; gap:12px 18px; }
+.tick-row { display:flex; align-items:center; gap:7px; font-size:13px; color:var(--dark); cursor:pointer; white-space:nowrap; padding:4px 8px; border-radius:6px; transition:background .12s; }
+.tick-row:hover { background:#f1f5f9; }
+.tick-row input { width:auto; margin:0; accent-color:var(--primary); }
+.tick-inline { display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer; white-space:nowrap; }
+.tick-inline input { width:auto; margin:0; accent-color:var(--primary); }
+.special-note { margin-top:12px; padding:12px; border:1px dashed var(--primary); border-radius:8px; background:#eff6ff; }
+.special-note label { font-size:12px; font-weight:600; color:var(--dark); display:block; margin-bottom:6px; }
+
+/* Cause table */
+.cause-grid td { height:54px; }
+.cause-cell { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
+.field-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.field-row .f-label { margin:0; min-width:90px; }
+
+/* Action boxes */
+.actions-row { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.action-box { border:1px solid var(--gray-border); border-radius:10px; padding:14px 16px; background:#fff; box-sizing:border-box; }
+.action-head { font-weight:700; font-size:13px; color:var(--dark); margin-bottom:10px; text-transform:uppercase; letter-spacing:.3px; padding-left:10px; border-left:3px solid var(--primary); line-height:1.3; }
+.action-grid td { height:68px; vertical-align:top; }
+
+/* Final approval */
+.final-approval-grid td { height:50px; }
+
+/* Dept approval - 8 columns */
+.dept-approval-grid th,
+.dept-approval-grid td { white-space:nowrap; }
+
+/* Footer */
+.form-footer { display:flex; gap:10px; justify-content:flex-end; margin-top:8px; padding-top:14px; border-top:1px solid var(--gray-border); }
+.req { color:var(--danger); }
+
+/* Rate toast */
+.rate-toast { position:fixed; top:24px; right:24px; z-index:9999; display:flex; align-items:center; gap:12px; padding:14px 18px; background:#fff; border:1px solid var(--gray-border); border-left:4px solid var(--primary); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.12); min-width:260px; transform:translateX(120%); opacity:0; transition:transform .3s ease, opacity .3s ease; }
+.rate-toast.show { transform:translateX(0); opacity:1; }
+.rate-toast-icon { font-size:26px; flex-shrink:0; }
+.rate-toast-body { flex:1; }
+.rate-toast-title { font-size:11px; font-weight:700; color:var(--text-light); text-transform:uppercase; letter-spacing:.5px; margin-bottom:2px; }
+.rate-toast-value { font-size:22px; font-weight:800; color:var(--primary); line-height:1.1; }
+.rate-toast-sub { font-size:11px; color:var(--text-light); margin-top:2px; }
+.rate-toast-close { background:none; border:none; font-size:20px; color:var(--text-light); cursor:pointer; padding:0 4px; line-height:1; }
+.rate-toast-close:hover { color:var(--dark); }
+
+@media (max-width: 900px) {
+    .grid-table th, .grid-table td { padding:6px 8px; font-size:11px; }
+    .row-gap { grid-template-columns: 1fr; }
+    .form-footer { flex-direction:column; }
+    .form-footer .btn { width:100%; }
+    .form-header .form-title-text { font-size:18px; }
+}
+</style>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+YG1.onReady(function() {
+    flatpickr('.date-input', {
+        dateFormat: 'd-m-Y',
+        allowInput: true,
+        clickOpens: true,
+        disableMobile: true,
+        appendTo: document.body
+    });
+
+    // Special allowance field toggle
+    document.querySelectorAll('input[name="decision_processing"]').forEach(function(rb) {
+        rb.addEventListener('change', function() {
+            var field = document.getElementById('specialAllowanceField');
+            if (field) {
+                field.style.display = this.value === 'special_allowance' ? 'block' : 'none';
+            }
+        });
+    });
+    // Show special allowance field on load if already selected
+    var checkedDecision = document.querySelector('input[name="decision_processing"]:checked');
+    var specialField = document.getElementById('specialAllowanceField');
+    if (checkedDecision && specialField && checkedDecision.value === 'special_allowance') {
+        specialField.style.display = 'block';
+    }
+
+    // Auto calculate problem rate (modern toast)
+    var calcBtn = document.getElementById('calcRateBtn');
+    if (calcBtn) {
+        calcBtn.addEventListener('click', function() {
+            var woQty = parseFloat(document.querySelector('input[name="wo_quantity"]').value) || 0;
+            var probQty = parseFloat(document.querySelector('input[name="problem_quantity"]').value) || 0;
+            var rate = woQty > 0 ? ((probQty / woQty) * 100).toFixed(2) : '0.00';
+            var toast = document.createElement('div');
+            toast.className = 'rate-toast';
+            toast.innerHTML = '<div class="rate-toast-icon">📊</div><div class="rate-toast-body"><div class="rate-toast-title">Problem Rate</div><div class="rate-toast-value">' + rate + '%</div><div class="rate-toast-sub">Defective: ' + probQty + ' / WO Qty: ' + woQty + '</div></div><button class="rate-toast-close">&times;</button>';
+            document.body.appendChild(toast);
+            requestAnimationFrame(function(){ toast.classList.add('show'); });
+            toast.querySelector('.rate-toast-close').addEventListener('click', function(){ toast.classList.remove('show'); setTimeout(function(){ toast.remove(); }, 300); });
+            setTimeout(function(){ toast.classList.remove('show'); setTimeout(function(){ toast.remove(); }, 300); }, 4000);
+        });
+    }
+});
+</script>
+{% endblock %}

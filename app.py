@@ -433,6 +433,183 @@ def run_migrations():
                 conn.execute(text("ALTER TABLE rule ADD COLUMN file_attachment VARCHAR(200)"))
             print('[OK] Migration: added rule.file_attachment column')
 
+    # NCR form extended columns migration
+    if 'ncr' in inspector.get_table_names():
+        ncr_cols = {c['name'] for c in inspector.get_columns('ncr')}
+        ncr_columns = {
+            'date_of_release': 'DATE',
+            'prepared_by': 'VARCHAR(100)',
+            'verified_by': 'VARCHAR(100)',
+            'quality_prepared_by': 'VARCHAR(100)',
+            'quality_verified_by': 'VARCHAR(100)',
+            'production_prepared_by': 'VARCHAR(100)',
+            'production_verified_by': 'VARCHAR(100)',
+            'quality_head': 'VARCHAR(100)',
+            'plant_head': 'VARCHAR(100)',
+            'occurrence_department': 'VARCHAR(100)',
+            'nature_of_defect': 'TEXT',
+            'defective_parameter': 'VARCHAR(200)',
+            'decision_processing': 'VARCHAR(50)',
+            'problem_identified_by': 'VARCHAR(100)',
+            'cause_man': 'VARCHAR(200)',
+            'cause_machine': 'VARCHAR(200)',
+            'cause_method': 'VARCHAR(200)',
+            'cause_material': 'VARCHAR(200)',
+            'cause_tooling': 'VARCHAR(200)',
+            'immediate_action': 'TEXT',
+            'immediate_responsibility': 'VARCHAR(100)',
+            'immediate_target_date': 'DATE',
+            'immediate_status': 'VARCHAR(50)',
+            'essential_countermeasure': 'TEXT',
+            'essential_responsibility': 'VARCHAR(100)',
+            'essential_target_date': 'DATE',
+            'essential_status': 'VARCHAR(50)',
+            'preventive_action': 'TEXT',
+            'preventive_responsibility': 'VARCHAR(100)',
+            'preventive_target_date': 'DATE',
+            'preventive_status': 'VARCHAR(50)',
+            'final_result_decision': 'VARCHAR(10)',
+            'operator_commitment': 'VARCHAR(200)',
+            'operator_signature': 'VARCHAR(200)',
+            'trainer_signature': 'VARCHAR(200)',
+            'quality_verification_status': 'VARCHAR(50)',
+            'quality_verified_by': 'VARCHAR(100)',
+            'quality_verification_date': 'DATE',
+            'quality_signature': 'VARCHAR(200)',
+            # Decision responsible
+            'decision_date': 'DATE',
+            'decision_responsible': 'VARCHAR(100)',
+            'decision_signature': 'VARCHAR(200)',
+            # Cause check / manager columns
+            'check_man': 'VARCHAR(200)',
+            'check_machine': 'VARCHAR(200)',
+            'check_method': 'VARCHAR(200)',
+            'check_material': 'VARCHAR(200)',
+            'check_tooling': 'VARCHAR(200)',
+            'dept_manager_man': 'VARCHAR(200)',
+            'dept_manager_machine': 'VARCHAR(200)',
+            'dept_manager_method': 'VARCHAR(200)',
+            'dept_manager_material': 'VARCHAR(200)',
+            'dept_manager_tooling': 'VARCHAR(200)',
+            'prod_manager_man': 'VARCHAR(200)',
+            'prod_manager_machine': 'VARCHAR(200)',
+            'prod_manager_method': 'VARCHAR(200)',
+            'prod_manager_material': 'VARCHAR(200)',
+            'prod_manager_tooling': 'VARCHAR(200)',
+            # History
+            'history_work_date': 'DATE',
+            'history_machine_no': 'VARCHAR(100)',
+            'history_worker': 'VARCHAR(100)',
+            # Basic rules compliance
+            'rule_setup': 'VARCHAR(20)',
+            'rule_initial': 'VARCHAR(20)',
+            'rule_double': 'VARCHAR(20)',
+            'rule_self': 'VARCHAR(20)',
+            # Problem identified by
+            'problem_identified_process': 'VARCHAR(20)',
+            'problem_identified_inspection': 'VARCHAR(20)',
+            'problem_identified_inprocess': 'VARCHAR(20)',
+            'problem_identified_final': 'VARCHAR(20)',
+            'problem_identified_self': 'VARCHAR(20)',
+            'confirm_operator': 'VARCHAR(20)',
+            'confirm_inspector': 'VARCHAR(20)',
+            'self_inspection_executed': 'VARCHAR(20)',
+            'self_inspection_not_executed': 'VARCHAR(20)',
+            # Approval workflow columns
+            'approval_status': 'VARCHAR(40)',
+            # Step 1: QE raises NCR
+            'qe_raised_by': 'VARCHAR(100)',
+            'qe_raised_date': 'DATE',
+            # Step 2: Investigation by Production/Main/Technician
+            'investigation_by': 'VARCHAR(100)',
+            'investigation_email': 'VARCHAR(120)',
+            'investigation_date': 'DATE',
+            'investigation_signature': 'VARCHAR(200)',
+            'investigation_method': 'VARCHAR(100)',
+            'investigation_root_cause': 'TEXT',
+            'investigation_corrective_action': 'TEXT',
+            'investigation_preventive_action': 'TEXT',
+            # Step 3: Production Head Review
+            'prod_head_approver_name': 'VARCHAR(100)',
+            'prod_head_approver_date': 'DATE',
+            'prod_head_approver_signature': 'VARCHAR(200)',
+            'prod_head_comments': 'TEXT',
+            'prod_head_decision': 'VARCHAR(20)',
+            # Step 4: Quality Team Verification
+            'quality_verify_by': 'VARCHAR(100)',
+            'quality_verify_date': 'DATE',
+            'quality_verify_signature': 'VARCHAR(200)',
+            'quality_verify_comments': 'TEXT',
+            'quality_verify_decision': 'VARCHAR(20)',
+            # Step 5: Quality Head Review
+            'qh_approver_name': 'VARCHAR(100)',
+            'qh_approver_date': 'DATE',
+            'qh_approver_signature': 'VARCHAR(200)',
+            'qh_comments': 'TEXT',
+            'qh_decision': 'VARCHAR(20)',
+            # Step 6: Plant Head Final Approval
+            'ph_approver_name': 'VARCHAR(100)',
+            'ph_approver_date': 'DATE',
+            'ph_approver_signature': 'VARCHAR(200)',
+            'ph_comments': 'TEXT',
+            'ph_decision': 'VARCHAR(20)',
+        }
+        for col, coltype in ncr_columns.items():
+            if col not in ncr_cols:
+                with db.engine.begin() as conn:
+                    conn.execute(text(f'ALTER TABLE ncr ADD COLUMN {col} {coltype}'))
+                print(f'[OK] Migration: added ncr.{col} column')
+
+        # Fix columns that were created as JSON/JSONB/BOOLEAN but should be plain
+        # text/varchar. The form stores plain choice/text strings, but an older schema
+        # created these as JSON/boolean, causing "invalid input syntax" errors.
+        json_to_text = {
+            'decision_processing': 'VARCHAR(50)',
+            'problem_identified_by': 'VARCHAR(100)',
+            'essential_countermeasure': 'TEXT',
+            'preventive_action': 'TEXT',
+            'quality_verification': 'TEXT',
+            'four_m_analysis': 'TEXT',
+            'history_verification': 'TEXT',
+            'containment_action': 'TEXT',
+            'final_commitment': 'TEXT',
+            'approvals': 'TEXT',
+            'self_inspection_executed': 'VARCHAR(20)',
+            'self_inspection_not_executed': 'VARCHAR(20)',
+            'set_up': 'VARCHAR(20)',
+            'initial_inspection': 'VARCHAR(20)',
+            'double_check': 'VARCHAR(20)',
+            'self_inspection': 'VARCHAR(20)',
+        }
+        for col, coltype in json_to_text.items():
+            if col in ncr_cols:
+                with db.engine.begin() as conn:
+                    conn.execute(text(
+                        f'ALTER TABLE ncr ALTER COLUMN {col} TYPE {coltype} USING {col}::text'
+                    ))
+                print(f'[OK] Migration: converted ncr.{col} to {coltype}')
+
+        # Legacy NOT NULL columns (from an older schema) that the current model/form
+        # does not populate. Give them defaults so inserts without them succeed.
+        legacy_defaults = {
+            'workflow_status': "'draft'",
+        }
+        for col, default in legacy_defaults.items():
+            if col in ncr_cols:
+                with db.engine.begin() as conn:
+                    conn.execute(text(
+                        f'ALTER TABLE ncr ALTER COLUMN {col} SET DEFAULT {default}'
+                    ))
+                print(f'[OK] Migration: set default for ncr.{col}')
+
+        # Fix existing records: approved NCRs should have status='closed'
+        with db.engine.begin() as conn:
+            conn.execute(text(
+                "UPDATE ncr SET status='closed', completed_date=COALESCE(completed_date, CURRENT_DATE) "
+                "WHERE approval_status='approved' AND status != 'closed'"
+            ))
+        print('[OK] Migration: fixed approved NCRs with non-closed status')
+
     # Ensure the ygct_plant* columns exist (added in a later schema version).
     if 'audit' in inspector.get_table_names():
         audit_cols = {c['name'] for c in inspector.get_columns('audit')}
@@ -986,9 +1163,58 @@ def save_gemba_check_sheet():
 @app.route('/ncr-dashboard')
 @login_required
 def ncr_dashboard():
-    """NCR Dashboard - shows upcoming NCR reminders within 1 day."""
+    """NCR Dashboard - shows monthly open/closed NCRs and reminders."""
     today = date.today()
     reminder_ahead = today + timedelta(days=1)
+
+    # Status counts
+    total = NCR.query.count()
+    open_count = NCR.query.filter_by(status='open').count()
+    closed_count = NCR.query.filter_by(status='closed').count()
+
+    # Pending approval (NCRs still in approval workflow)
+    pending_approval = NCR.query.filter(
+        NCR.approval_status.notin_(['approved', 'rejected'])
+    ).count() if total else 0
+
+    # Monthly stats (current year), based on date_of_creation
+    target_year = today.year
+    monthly_results = db.session.query(
+        db.func.to_char(NCR.date_of_creation, 'YYYY-MM').label('month'),
+        db.func.count(NCR.id).label('total'),
+        db.func.sum(db.case((NCR.status == 'open', 1), else_=0)).label('open'),
+        db.func.sum(db.case((NCR.status == 'closed', 1), else_=0)).label('closed')
+    ).filter(
+        db.extract('year', NCR.date_of_creation) == target_year,
+    ).group_by('month').order_by('month').all()
+
+    monthly_map = {}
+    for r in monthly_results:
+        monthly_map[r.month] = {
+            'total': r.total or 0,
+            'open': r.open or 0,
+            'closed': r.closed or 0
+        }
+
+    start_month = date(target_year, 1, 1)
+    end_month = date(target_year, today.month, 1) if target_year == today.year else date(target_year, 12, 1)
+    monthly_stats = []
+    current = start_month
+    while current <= end_month:
+        month_key = current.strftime('%Y-%m')
+        month_label = current.strftime('%b %Y')
+        stats = monthly_map.get(month_key, {'total': 0, 'open': 0, 'closed': 0})
+        monthly_stats.append({
+            'month': month_label,
+            'total': stats['total'],
+            'open': stats['open'],
+            'closed': stats['closed']
+        })
+        if current.month == 12:
+            current = date(current.year + 1, 1, 1)
+        else:
+            current = date(current.year, current.month + 1, 1)
+
     upcoming = []
     for n in NCR.query.filter_by(status='open').order_by(NCR.created_at.desc()).all():
         if n.reminder_1:
@@ -1005,6 +1231,13 @@ def ncr_dashboard():
         'ncr_dashboard.html',
         now=datetime.utcnow(),
         upcoming_reminders=upcoming,
+        counts={
+            'total': total,
+            'open': open_count,
+            'closed': closed_count,
+            'pending_approval': pending_approval,
+        },
+        monthly_stats=monthly_stats,
     )
 
 
@@ -1070,6 +1303,10 @@ def save_ncr():
     processing_result = request.form.get('processing_result', '').strip()
     final_result = request.form.get('final_result', '').strip()
     status = request.form.get('status', 'open')
+    # If the NCR was closed via the approval workflow, preserve the closed status
+    # (don't let the track sheet overwrite it back to 'open').
+    if ncr and ncr.approval_status == 'approved':
+        status = 'closed'
     reminder_1 = request.form.get('reminder_1', '').strip()
     completed_date = parse_date(request.form.get('completed_date', ''))
 
@@ -1286,6 +1523,498 @@ def delete_ncr(ncr_id):
     else:
         flash('NCR record not found.', 'error')
     return redirect(url_for('ncr'))
+
+
+@app.route('/ncr-form', methods=['GET', 'POST'])
+@login_required
+def ncr_form():
+    """NCR Form - full Non Conformance Report format with approval workflow."""
+    ncr_id = request.args.get('id', type=int)
+    ncr = db.session.get(NCR, ncr_id) if ncr_id else None
+    if ncr_id and not ncr:
+        flash('NCR record not found.', 'error')
+        return redirect(url_for('ncr'))
+    return render_template('ncr_form.html', ncr=ncr, now=datetime.utcnow())
+
+
+@app.route('/ncr-form/save', methods=['POST'])
+@login_required
+def save_ncr_form():
+    ncr_id = request.form.get('ncr_id', type=int)
+    ncr = db.session.get(NCR, ncr_id) if ncr_id else None
+    if ncr_id and not ncr:
+        flash('NCR record not found.', 'error')
+        return redirect(url_for('ncr_form'))
+
+    def f(name):
+        return request.form.get(name, '').strip()
+
+    def fd(name):
+        return parse_date(request.form.get(name, ''))
+
+    def fi(name):
+        v = request.form.get(name, '').strip()
+        try:
+            return int(v) if v else 0
+        except ValueError:
+            return 0
+
+    def ff(name):
+        v = request.form.get(name, '').strip()
+        try:
+            return float(v) if v else 0.0
+        except ValueError:
+            return 0.0
+
+    document_no = f('document_no')
+    date_of_creation = fd('date_of_creation')
+    product = f('product')
+    tool_type = f('tool_type')
+    issued_by = f('issued_by')
+    issued_dept = f('issued_dept')
+    wo_no = f('wo_no')
+    edp_no = f('edp_no')
+    date_of_submission = fd('date_of_submission')
+    as_on_date_days = fi('as_on_date_days')
+    four_m = f('four_m')
+    type_of_defect = f('type_of_defect')
+    defect_reason = f('defect_reason')
+    wo_quantity = fi('wo_quantity')
+    problem_quantity = fi('problem_quantity')
+    problem_rate = ff('problem_rate')
+    process_generated = f('process_generated')
+    operator = f('operator')
+    processing_result = f('processing_result')
+    final_result = f('final_result')
+    status = f('status') or 'open'
+    reminder_1 = f('reminder_1')
+    completed_date = fd('completed_date')
+
+    errors = []
+    if not document_no:
+        errors.append('Document No is required.')
+    if not date_of_creation:
+        errors.append('Date of Creation is required.')
+    if not product:
+        errors.append('Product is required.')
+    if not tool_type:
+        errors.append('Tool Type is required.')
+    if not issued_by:
+        errors.append('Issued By is required.')
+    if not issued_dept:
+        errors.append('Issued Dept is required.')
+    if not wo_no:
+        errors.append('WO No is required.')
+    if not edp_no:
+        errors.append('EDP No is required.')
+    if not date_of_submission:
+        errors.append('Date of Submission is required.')
+    if status not in ['open', 'closed']:
+        errors.append('Invalid status.')
+
+    # Duplicate check
+    if document_no:
+        existing = NCR.query.filter_by(document_no=document_no).first()
+        if existing and (not ncr or existing.id != ncr.id):
+            errors.append('Document No already exists.')
+
+    if errors:
+        for e in errors:
+            flash(e, 'error')
+        return redirect(url_for('ncr_form', id=ncr_id if ncr_id else None))
+
+    try:
+        prob_rate_val = round((problem_quantity / wo_quantity) * 100, 2) if wo_quantity > 0 else 0.0
+    except (ValueError, ZeroDivisionError):
+        prob_rate_val = 0.0
+
+    is_new = ncr is None
+    if is_new:
+        ncr = NCR(
+            document_no=document_no,
+            date_of_creation=date_of_creation,
+            product=product,
+            tool_type=tool_type,
+            issued_by=issued_by,
+            issued_dept=issued_dept,
+            wo_no=wo_no,
+            edp_no=edp_no,
+            date_of_submission=date_of_submission,
+            as_on_date_days=as_on_date_days,
+            four_m=four_m,
+            type_of_defect=type_of_defect,
+            defect_reason=defect_reason,
+            wo_quantity=wo_quantity,
+            problem_quantity=problem_quantity,
+            problem_rate=prob_rate_val,
+            process_generated=process_generated,
+            operator=operator,
+            processing_result=processing_result,
+            final_result=final_result,
+            status=status,
+            reminder_1=reminder_1,
+            completed_date=completed_date,
+            date_of_release=fd('date_of_release'),
+            prepared_by=f('prepared_by'),
+            verified_by=f('verified_by'),
+            quality_prepared_by=f('quality_prepared_by'),
+            quality_verified_by=f('quality_verified_by'),
+            production_prepared_by=f('production_prepared_by'),
+            production_verified_by=f('production_verified_by'),
+            quality_head=f('quality_head'),
+            plant_head=f('plant_head'),
+            occurrence_department=f('occurrence_department'),
+            nature_of_defect=f('nature_of_defect'),
+            defective_parameter=f('defective_parameter'),
+            decision_processing=f('decision_processing'),
+            problem_identified_by=f('problem_identified_by'),
+            cause_man=f('cause_man_text') or f('cause_man'),
+            cause_machine=f('cause_machine_text') or f('cause_machine'),
+            cause_method=f('cause_method_text') or f('cause_method'),
+            cause_material=f('cause_material_text') or f('cause_material'),
+            cause_tooling=f('cause_tooling_text') or f('cause_tooling'),
+            check_man=f('check_man'),
+            check_machine=f('check_machine'),
+            check_method=f('check_method'),
+            check_material=f('check_material'),
+            check_tooling=f('check_tooling'),
+            dept_manager_man=f('dept_manager_man'),
+            dept_manager_machine=f('dept_manager_machine'),
+            dept_manager_method=f('dept_manager_method'),
+            dept_manager_material=f('dept_manager_material'),
+            dept_manager_tooling=f('dept_manager_tooling'),
+            prod_manager_man=f('prod_manager_man'),
+            prod_manager_machine=f('prod_manager_machine'),
+            prod_manager_method=f('prod_manager_method'),
+            prod_manager_material=f('prod_manager_material'),
+            prod_manager_tooling=f('prod_manager_tooling'),
+            decision_date=fd('decision_date'),
+            decision_responsible=f('decision_responsible'),
+            decision_signature=f('decision_signature'),
+            history_work_date=fd('history_work_date'),
+            history_machine_no=f('history_machine_no'),
+            history_worker=f('history_worker'),
+            rule_setup=f('rule_setup'),
+            rule_initial=f('rule_initial'),
+            rule_double=f('rule_double'),
+            rule_self=f('rule_self'),
+            problem_identified_process=f('problem_identified_process'),
+            problem_identified_inspection=f('problem_identified_inspection'),
+            problem_identified_inprocess=f('problem_identified_inprocess'),
+            problem_identified_final=f('problem_identified_final'),
+            problem_identified_self=f('problem_identified_self'),
+            confirm_operator=f('confirm_operator'),
+            confirm_inspector=f('confirm_inspector'),
+            self_inspection_executed=f('self_inspection_executed'),
+            self_inspection_not_executed=f('self_inspection_not_executed'),
+            immediate_action=f('immediate_action'),
+            immediate_responsibility=f('immediate_responsibility'),
+            immediate_target_date=fd('immediate_target_date'),
+            immediate_status=f('immediate_status'),
+            essential_countermeasure=f('essential_countermeasure'),
+            essential_responsibility=f('essential_responsibility'),
+            essential_target_date=fd('essential_target_date'),
+            essential_status=f('essential_status'),
+            preventive_action=f('preventive_action'),
+            preventive_responsibility=f('preventive_responsibility'),
+            preventive_target_date=fd('preventive_target_date'),
+            preventive_status=f('preventive_status'),
+            final_result_decision=f('final_result_decision'),
+            operator_commitment=f('operator_commitment'),
+            operator_signature=f('operator_signature'),
+            trainer_signature=f('trainer_signature'),
+            quality_verification_status=f('quality_verification_status'),
+            quality_verification_date=fd('quality_verification_date'),
+            quality_signature=f('quality_signature'),
+            # Step 1: QE raises NCR - auto-fill with current user
+            qe_raised_by=current_user.username,
+            qe_raised_date=date.today(),
+            approval_status='investigation',  # Start at investigation step
+        )
+        db.session.add(ncr)
+        msg = 'NCR form created successfully.'
+    else:
+        ncr.document_no = document_no
+        ncr.date_of_creation = date_of_creation
+        ncr.product = product
+        ncr.tool_type = tool_type
+        ncr.issued_by = issued_by
+        ncr.issued_dept = issued_dept
+        ncr.wo_no = wo_no
+        ncr.edp_no = edp_no
+        ncr.date_of_submission = date_of_submission
+        ncr.as_on_date_days = as_on_date_days
+        ncr.four_m = four_m
+        ncr.type_of_defect = type_of_defect
+        ncr.defect_reason = defect_reason
+        ncr.wo_quantity = wo_quantity
+        ncr.problem_quantity = problem_quantity
+        ncr.problem_rate = prob_rate_val
+        ncr.process_generated = process_generated
+        ncr.operator = operator
+        ncr.processing_result = processing_result
+        ncr.final_result = final_result
+        ncr.status = status
+        ncr.reminder_1 = reminder_1
+        ncr.completed_date = completed_date
+        ncr.date_of_release = fd('date_of_release')
+        ncr.prepared_by = f('prepared_by')
+        ncr.verified_by = f('verified_by')
+        ncr.quality_prepared_by = f('quality_prepared_by')
+        ncr.quality_verified_by = f('quality_verified_by')
+        ncr.production_prepared_by = f('production_prepared_by')
+        ncr.production_verified_by = f('production_verified_by')
+        ncr.quality_head = f('quality_head')
+        ncr.plant_head = f('plant_head')
+        ncr.occurrence_department = f('occurrence_department')
+        ncr.nature_of_defect = f('nature_of_defect')
+        ncr.defective_parameter = f('defective_parameter')
+        ncr.decision_processing = f('decision_processing')
+        ncr.problem_identified_by = f('problem_identified_by')
+        ncr.cause_man = f('cause_man_text') or f('cause_man')
+        ncr.cause_machine = f('cause_machine_text') or f('cause_machine')
+        ncr.cause_method = f('cause_method_text') or f('cause_method')
+        ncr.cause_material = f('cause_material_text') or f('cause_material')
+        ncr.cause_tooling = f('cause_tooling_text') or f('cause_tooling')
+        ncr.check_man = f('check_man')
+        ncr.check_machine = f('check_machine')
+        ncr.check_method = f('check_method')
+        ncr.check_material = f('check_material')
+        ncr.check_tooling = f('check_tooling')
+        ncr.dept_manager_man = f('dept_manager_man')
+        ncr.dept_manager_machine = f('dept_manager_machine')
+        ncr.dept_manager_method = f('dept_manager_method')
+        ncr.dept_manager_material = f('dept_manager_material')
+        ncr.dept_manager_tooling = f('dept_manager_tooling')
+        ncr.prod_manager_man = f('prod_manager_man')
+        ncr.prod_manager_machine = f('prod_manager_machine')
+        ncr.prod_manager_method = f('prod_manager_method')
+        ncr.prod_manager_material = f('prod_manager_material')
+        ncr.prod_manager_tooling = f('prod_manager_tooling')
+        ncr.decision_date = fd('decision_date')
+        ncr.decision_responsible = f('decision_responsible')
+        ncr.decision_signature = f('decision_signature')
+        ncr.history_work_date = fd('history_work_date')
+        ncr.history_machine_no = f('history_machine_no')
+        ncr.history_worker = f('history_worker')
+        ncr.rule_setup = f('rule_setup')
+        ncr.rule_initial = f('rule_initial')
+        ncr.rule_double = f('rule_double')
+        ncr.rule_self = f('rule_self')
+        ncr.problem_identified_process = f('problem_identified_process')
+        ncr.problem_identified_inspection = f('problem_identified_inspection')
+        ncr.problem_identified_inprocess = f('problem_identified_inprocess')
+        ncr.problem_identified_final = f('problem_identified_final')
+        ncr.problem_identified_self = f('problem_identified_self')
+        ncr.confirm_operator = f('confirm_operator')
+        ncr.confirm_inspector = f('confirm_inspector')
+        ncr.self_inspection_executed = f('self_inspection_executed')
+        ncr.self_inspection_not_executed = f('self_inspection_not_executed')
+        ncr.immediate_action = f('immediate_action')
+        ncr.immediate_responsibility = f('immediate_responsibility')
+        ncr.immediate_target_date = fd('immediate_target_date')
+        ncr.immediate_status = f('immediate_status')
+        ncr.essential_countermeasure = f('essential_countermeasure')
+        ncr.essential_responsibility = f('essential_responsibility')
+        ncr.essential_target_date = fd('essential_target_date')
+        ncr.essential_status = f('essential_status')
+        ncr.preventive_action = f('preventive_action')
+        ncr.preventive_responsibility = f('preventive_responsibility')
+        ncr.preventive_target_date = fd('preventive_target_date')
+        ncr.preventive_status = f('preventive_status')
+        ncr.final_result_decision = f('final_result_decision')
+        ncr.operator_commitment = f('operator_commitment')
+        ncr.operator_signature = f('operator_signature')
+        ncr.trainer_signature = f('trainer_signature')
+        ncr.quality_verification_status = f('quality_verification_status')
+        ncr.quality_verified_by = f('quality_verified_by')
+        ncr.quality_verification_date = fd('quality_verification_date')
+        ncr.quality_signature = f('quality_signature')
+        ncr.updated_at = datetime.utcnow()
+        msg = 'NCR form updated successfully.'
+
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"[NCR SAVE ERROR] {e}")
+        flash(f'Unable to save NCR: {e}', 'error')
+        return redirect(url_for('ncr_form', id=ncr_id if ncr_id else None))
+
+    flash(msg, 'success')
+    return redirect(url_for('ncr_form', id=ncr.id))
+
+
+@app.route('/ncr-approval/<int:ncr_id>')
+@login_required
+def ncr_approval(ncr_id):
+    """NCR Approval workflow page - step-by-step approval."""
+    ncr = db.session.get(NCR, ncr_id)
+    if not ncr:
+        flash('NCR record not found.', 'error')
+        return redirect(url_for('ncr'))
+    return render_template('ncr_approval.html', ncr=ncr, now=datetime.utcnow())
+
+
+@app.route('/ncr-approval/action/<int:ncr_id>', methods=['POST'])
+@login_required
+def ncr_approval_action(ncr_id):
+    """Process a step in the NCR approval workflow."""
+    ncr = db.session.get(NCR, ncr_id)
+    if not ncr:
+        flash('NCR record not found.', 'error')
+        return redirect(url_for('ncr'))
+
+    step = request.form.get('step', '').strip()
+    person = request.form.get('person', '').strip()
+    signature = request.form.get('signature', '').strip()
+    decision = request.form.get('decision', '').strip()
+    comments = request.form.get('comments', '').strip()
+
+    today = date.today()
+
+    if step == 'investigation':
+        # Step 2: Production/Main/Technician Investigation (within 3 days)
+        investigation_method = request.form.get('investigation_method', '').strip()
+        investigation_email = request.form.get('investigation_email', '').strip()
+        root_cause = request.form.get('root_cause', '').strip()
+        corrective_action = request.form.get('corrective_action', '').strip()
+        preventive_action = request.form.get('preventive_action', '').strip()
+
+        if not investigation_method or not root_cause or not corrective_action or not preventive_action:
+            flash('All investigation fields are required.', 'error')
+            return redirect(url_for('ncr_approval', ncr_id=ncr_id))
+
+        ncr.investigation_by = person
+        ncr.investigation_email = investigation_email
+        ncr.investigation_date = today
+        ncr.investigation_signature = signature
+        ncr.investigation_method = investigation_method
+        ncr.investigation_root_cause = root_cause
+        ncr.investigation_corrective_action = corrective_action
+        ncr.investigation_preventive_action = preventive_action
+        ncr.approval_status = 'prod_head_review'
+        msg = 'Investigation submitted. Moving to Production Head review.'
+
+    elif step == 'prod_head':
+        # Step 3: Production Head Review
+        ncr.prod_head_approver_name = person
+        ncr.prod_head_approver_date = today
+        ncr.prod_head_approver_signature = signature
+        ncr.prod_head_comments = comments
+        ncr.prod_head_decision = decision
+        if decision == 'approved':
+            ncr.approval_status = 'quality_verify'
+            msg = 'Production Head approved. Moving to Quality Team verification.'
+        else:
+            ncr.approval_status = 'investigation'  # return to investigation
+            msg = 'Production Head rejected. Returned to Production/Technician for correction.'
+            # Email the investigator about the rejection/return
+            to_email = (ncr.investigation_email or '').strip()
+            if not to_email and ncr.investigation_by:
+                u = User.query.filter_by(username=ncr.investigation_by).first()
+                if u:
+                    to_email = u.email
+            if to_email:
+                subj = f'NCR {ncr.document_no} returned for correction'
+                body = (
+                    f"Dear {ncr.investigation_by or 'Investigator'},\n\n"
+                    f"The Production Head has returned NCR {ncr.document_no} (Product: {ncr.product}) "
+                    f"for correction.\n\n"
+                    f"Comments: {comments or 'No comments provided.'}\n\n"
+                    f"Please re-do the investigation and resubmit.\n"
+                )
+                send_email(to_email, subj, body)
+                msg += ' Notification email sent to the investigator.'
+
+    elif step == 'quality_verify':
+        # Step 4: Quality Team Verification (within 1 day)
+        ncr.quality_verify_by = person
+        ncr.quality_verify_date = today
+        ncr.quality_verify_signature = signature
+        ncr.quality_verify_comments = comments
+        ncr.quality_verify_decision = decision
+        if decision == 'approved':
+            ncr.approval_status = 'qh_review'
+            msg = 'Quality Team verified. Moving to Quality Head review.'
+        else:
+            ncr.approval_status = 'investigation'  # send back to investigation
+            msg = 'Quality Team sent back. Returned to Production/Technician for correction.'
+            # Email the investigator about the send-back
+            to_email = (ncr.investigation_email or '').strip()
+            if not to_email and ncr.investigation_by:
+                u = User.query.filter_by(username=ncr.investigation_by).first()
+                if u:
+                    to_email = u.email
+            if to_email:
+                subj = f'NCR {ncr.document_no} sent back for correction'
+                body = (
+                    f"Dear {ncr.investigation_by or 'Investigator'},\n\n"
+                    f"The Quality Team has sent back NCR {ncr.document_no} (Product: {ncr.product}) "
+                    f"for correction.\n\n"
+                    f"Comments: {comments or 'No comments provided.'}\n\n"
+                    f"Please re-do the investigation and resubmit.\n"
+                )
+                send_email(to_email, subj, body)
+                msg += ' Notification email sent to the investigator.'
+
+    elif step == 'qh':
+        # Step 5: Quality Head Review
+        ncr.qh_approver_name = person
+        ncr.qh_approver_date = today
+        ncr.qh_approver_signature = signature
+        ncr.qh_comments = comments
+        ncr.qh_decision = decision
+        if decision == 'approved':
+            ncr.approval_status = 'ph_review'
+            msg = 'Quality Head approved. Moving to Plant Head final approval.'
+        else:
+            ncr.approval_status = 'qh_review'  # return to quality head level
+            msg = 'Quality Head rejected. Returned for correction.'
+
+    elif step == 'ph':
+        # Step 6: Plant Head Final Approval (within 1 day)
+        ncr.ph_approver_name = person
+        ncr.ph_approver_date = today
+        ncr.ph_approver_signature = signature
+        ncr.ph_comments = comments
+        ncr.ph_decision = decision
+        if decision == 'approved':
+            ncr.approval_status = 'approved'
+            ncr.status = 'closed'
+            ncr.completed_date = today
+            # Auto-fill track sheet fields when NCR is closed via final approval
+            # The track sheet fields (status, completed_date) are already updated above
+            msg = 'Plant Head approved. NCR approval process complete. NCR is now closed.'
+        else:
+            ncr.approval_status = 'ph_review'
+            msg = 'Plant Head rejected. Returned for correction.'
+            # Email the investigator about the rejection/return
+            to_email = (ncr.investigation_email or '').strip()
+            if not to_email and ncr.investigation_by:
+                u = User.query.filter_by(username=ncr.investigation_by).first()
+                if u:
+                    to_email = u.email
+            if to_email:
+                subj = f'NCR {ncr.document_no} rejected by Plant Head'
+                body = (
+                    f"Dear {ncr.investigation_by or 'Investigator'},\n\n"
+                    f"The Plant Head has rejected NCR {ncr.document_no} (Product: {ncr.product}) "
+                    f"and returned it for correction.\n\n"
+                    f"Comments: {comments or 'No comments provided.'}\n\n"
+                    f"Please re-do the investigation and resubmit.\n"
+                )
+                send_email(to_email, subj, body)
+                msg += ' Notification email sent to the investigator.'
+
+    else:
+        flash('Invalid approval step.', 'error')
+        return redirect(url_for('ncr_approval', ncr_id=ncr_id))
+
+    ncr.updated_at = datetime.utcnow()
+    db.session.commit()
+    flash(msg, 'success')
+    return redirect(url_for('ncr_approval', ncr_id=ncr_id))
 
 
 @app.route('/kaizen')

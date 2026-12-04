@@ -79,77 +79,49 @@
                             <th>Status</th>
                             <th>Reminder-1</th>
                             <th>Completed Date</th>
-                            <th>Save</th>
+                            <th>Edit/Approval</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr class="new-ncr-row">
-                            <td><input type="text" form="ncr-new" name="document_no" class="cell-input" placeholder="Doc No"></td>
-                            <td><input type="text" form="ncr-new" name="date_of_creation" class="cell-input date-input" placeholder="DD-MM-YYYY" autocomplete="off"></td>
-                            <td><input type="text" form="ncr-new" name="product" class="cell-input" placeholder="Product"></td>
-                            <td><input type="text" form="ncr-new" name="tool_type" class="cell-input" placeholder="Tool Type"></td>
-                            <td><input type="text" form="ncr-new" name="issued_by" class="cell-input" placeholder="Issued By"></td>
-                            <td><input type="text" form="ncr-new" name="issued_dept" class="cell-input" placeholder="Issued Dept"></td>
-                            <td><input type="text" form="ncr-new" name="wo_no" class="cell-input" placeholder="WO No"></td>
-                            <td><input type="text" form="ncr-new" name="edp_no" class="cell-input" placeholder="EDP No"></td>
-                            <td><input type="text" form="ncr-new" name="date_of_submission" class="cell-input date-input" placeholder="DD-MM-YYYY" autocomplete="off"></td>
-                            <td><input type="number" form="ncr-new" name="as_on_date_days" class="cell-input" placeholder="0"></td>
-                            <td><input type="text" form="ncr-new" name="four_m" class="cell-input" placeholder="4M"></td>
-                            <td><input type="text" form="ncr-new" name="type_of_defect" class="cell-input" placeholder="Type"></td>
-                            <td><input type="text" form="ncr-new" name="defect_reason" class="cell-input" placeholder="Reason"></td>
-                            <td><input type="number" form="ncr-new" name="wo_quantity" class="cell-input calc-qty" placeholder="0"></td>
-                            <td><input type="number" form="ncr-new" name="problem_quantity" class="cell-input calc-qty" placeholder="0"></td>
-                            <td><input type="number" step="0.01" form="ncr-new" name="problem_rate" class="cell-input rate-display" readonly placeholder="0.00"></td>
-                            <td><input type="text" form="ncr-new" name="process_generated" class="cell-input" placeholder="Process"></td>
-                            <td><input type="text" form="ncr-new" name="operator" class="cell-input" placeholder="Operator"></td>
-                            <td><input type="text" form="ncr-new" name="processing_result" class="cell-input" placeholder="Processing"></td>
-                            <td><input type="text" form="ncr-new" name="final_result" class="cell-input" placeholder="Final"></td>
-                            <td>
-                                <select form="ncr-new" name="status" class="cell-input">
-                                    <option value="open">Open</option>
-                                    <option value="closed">Closed</option>
-                                </select>
-                            </td>
-                            <td><input type="text" form="ncr-new" name="reminder_1" class="cell-input date-input" placeholder="Reminder Date (DD-MM-YYYY)" autocomplete="off"></td>
-                            <td><input type="text" form="ncr-new" name="completed_date" class="cell-input date-input" placeholder="DD-MM-YYYY" autocomplete="off"></td>
-                            <td><button type="submit" form="ncr-new" class="btn btn-primary btn-sm">Save</button></td>
-                        </tr>
+<tbody>
                         {% for n in ncrs %}
                         <tr class="{% if n.id in due_reminder_ids %}reminder-due-row{% endif %}">
-                            <td><input type="text" form="ncr-{{ n.id }}" name="document_no" class="cell-input" value="{{ n.document_no }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="date_of_creation" class="cell-input date-input" value="{{ n.date_of_creation.strftime('%d-%m-%Y') if n.date_of_creation else '' }}" autocomplete="off"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="product" class="cell-input" value="{{ n.product }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="tool_type" class="cell-input" value="{{ n.tool_type }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="issued_by" class="cell-input" value="{{ n.issued_by }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="issued_dept" class="cell-input" value="{{ n.issued_dept }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="wo_no" class="cell-input" value="{{ n.wo_no }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="edp_no" class="cell-input" value="{{ n.edp_no }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="date_of_submission" class="cell-input date-input" value="{{ n.date_of_submission.strftime('%d-%m-%Y') if n.date_of_submission else '' }}" autocomplete="off"></td>
-                            <td><input type="number" form="ncr-{{ n.id }}" name="as_on_date_days" class="cell-input" value="{{ n.as_on_date_days }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="four_m" class="cell-input" value="{{ n.four_m }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="type_of_defect" class="cell-input" value="{{ n.type_of_defect }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="defect_reason" class="cell-input" value="{{ n.defect_reason }}"></td>
-                            <td><input type="number" form="ncr-{{ n.id }}" name="wo_quantity" class="cell-input calc-qty" value="{{ n.wo_quantity }}"></td>
-                            <td><input type="number" form="ncr-{{ n.id }}" name="problem_quantity" class="cell-input calc-qty" value="{{ n.problem_quantity }}"></td>
-                            <td><input type="number" step="0.01" form="ncr-{{ n.id }}" name="problem_rate" class="cell-input rate-display" readonly value="{{ '%.2f'|format(n.problem_rate) if n.problem_rate is not none else '0.00' }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="process_generated" class="cell-input" value="{{ n.process_generated }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="operator" class="cell-input" value="{{ n.operator }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="processing_result" class="cell-input" value="{{ n.processing_result }}"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="final_result" class="cell-input" value="{{ n.final_result }}"></td>
-                            <td>
-                                <select form="ncr-{{ n.id }}" name="status" class="cell-input">
-                                    <option value="open" {% if n.status == 'open' %}selected{% endif %}>Open</option>
-                                    <option value="closed" {% if n.status == 'closed' %}selected{% endif %}>Closed</option>
-                                </select>
+                            <td>{{ n.document_no or '' }}</td>
+                            <td>{{ n.date_of_creation.strftime('%d-%m-%Y') if n.date_of_creation else '' }}</td>
+                            <td>{{ n.product or '' }}</td>
+                            <td>{{ n.tool_type or '' }}</td>
+                            <td>{{ n.issued_by or '' }}</td>
+                            <td>{{ n.issued_dept or '' }}</td>
+                            <td>{{ n.wo_no or '' }}</td>
+                            <td>{{ n.edp_no or '' }}</td>
+                            <td>{{ n.date_of_submission.strftime('%d-%m-%Y') if n.date_of_submission else '' }}</td>
+                            <td>{{ n.as_on_date_days or 0 }}</td>
+                            <td>{{ n.four_m or '' }}</td>
+                            <td>{{ n.type_of_defect or '' }}</td>
+                            <td>{{ n.defect_reason or '' }}</td>
+                            <td>{{ n.wo_quantity or '' }}</td>
+                            <td>{{ n.problem_quantity or '' }}</td>
+                            <td>{{ '%.2f'|format(n.problem_rate) if n.problem_rate is not none else '0.00' }}</td>
+                            <td>{{ n.process_generated or '' }}</td>
+                            <td>{{ n.operator or '' }}</td>
+                            <td>{{ n.processing_result or '' }}</td>
+                            <td>{{ n.final_result or '' }}</td>
+                            <td class="status-{{ 'closed' if n.status == 'closed' else 'open' }}">{{ n.status or '' }}</td>
+                            <td>{{ n.reminder_1 or '' }}</td>
+                            <td>{{ n.completed_date.strftime('%d-%m-%Y') if n.completed_date else '' }}</td>
+                            <td class="actions-cell">
+                                <a href="{{ url_for('ncr_form', id=n.id) }}" class="btn btn-edit btn-sm">Edit Form</a>
+                                {% if n.approval_status not in ['approved', 'rejected'] %}
+                                <a href="{{ url_for('ncr_approval', ncr_id=n.id) }}" class="btn btn-approve btn-sm">Approve</a>
+                                {% endif %}
                             </td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="reminder_1" class="cell-input date-input" value="{{ n.reminder_1 or '' }}" autocomplete="off"></td>
-                            <td><input type="text" form="ncr-{{ n.id }}" name="completed_date" class="cell-input date-input" value="{{ n.completed_date.strftime('%d-%m-%Y') if n.completed_date else '' }}" autocomplete="off"></td>
-                            <td><button type="submit" form="ncr-{{ n.id }}" class="btn btn-primary btn-sm">Save</button></td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
+        </div>
+    </main>
+</div>
             <form id="ncr-new" method="POST" action="{{ url_for('save_ncr') }}"></form>
             {% for n in ncrs %}
             <form id="ncr-{{ n.id }}" method="POST" action="{{ url_for('save_ncr') }}">
@@ -188,6 +160,24 @@
     from { transform:translateX(-50%) translateY(-20px); opacity:0; }
     to { transform:translateX(-50%) translateY(0); opacity:1; }
 }
+.actions-cell { display:flex; gap:4px; align-items:center; white-space:nowrap; flex-wrap:nowrap; }
+.btn-edit, .btn-approve { padding:4px 8px; font-size:11px; border-radius:6px; }
+.btn-edit { background:#2563eb; color:#fff; border:1px solid #2563eb; }
+.btn-edit:hover { background:#1d4ed8; border-color:#1d4ed8; color:#fff; }
+.btn-approve { background:#16a34a; color:#fff; border:1px solid #16a34a; }
+.btn-approve:hover { background:#15803d; border-color:#15803d; color:#fff; }
+
+/* Modern table styling */
+.ncr-table { border-collapse:separate; border-spacing:0; border-radius:12px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.06); table-layout:auto; }
+.table-scroll { overflow-x:auto; overflow-y:auto; max-height:70vh; }
+.ncr-table thead th { background:linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); color:#fff; font-weight:700; text-transform:uppercase; font-size:11px; letter-spacing:.5px; padding:12px 10px; border:none; white-space:nowrap; position:sticky; top:0; z-index:2; }
+.ncr-table tbody tr { transition:background .15s; }
+.ncr-table tbody tr:nth-child(even) td { background:#f8fafc; }
+.ncr-table tbody tr:hover td { background:#eef2ff; }
+.ncr-table tbody td { padding:10px 10px; border-bottom:1px solid #e2e8f0; border-right:1px solid #f1f5f9; font-size:12px; color:#1f2937; word-break:break-word; overflow-wrap:anywhere; white-space:normal; vertical-align:top; max-width:160px; }
+.ncr-table tbody tr:last-child td { border-bottom:none; }
+.status-closed { color:#16a34a; font-weight:700; }
+.status-open { color:#d97706; font-weight:700; }
 </style>
 
 {% endblock %}
